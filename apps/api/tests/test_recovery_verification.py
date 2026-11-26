@@ -187,7 +187,12 @@ def test_successful_restore_idempotency_and_verification_resolved(client, test_s
     with get_session_factory()() as db:
         run = db.get(GuardrailRun, run_id)
         run = evaluate_run_step(
-            db, run, policy=pol, prom=good_prom, flagsmith=FlagsmithClient(test_settings), settings=test_settings
+            db,
+            run,
+            policy=pol,
+            prom=good_prom,
+            flagsmith=FlagsmithClient(test_settings),
+            settings=test_settings,
         )
         assert run.state == "RESOLVED"
         inc = client.get(f"/incidents/{run.incident_id}").json()
@@ -214,7 +219,12 @@ def test_restore_ok_but_metrics_still_poor_escalates(client, test_settings, monk
     with get_session_factory()() as db:
         run = db.get(GuardrailRun, run_id)
         run = evaluate_run_step(
-            db, run, policy=pol, prom=still_bad_prom, flagsmith=FlagsmithClient(test_settings), settings=test_settings
+            db,
+            run,
+            policy=pol,
+            prom=still_bad_prom,
+            flagsmith=FlagsmithClient(test_settings),
+            settings=test_settings,
         )
         assert run.state == "ESCALATED"
         inc = client.get(f"/incidents/{run.incident_id}").json()
@@ -235,9 +245,7 @@ def test_rate_limit_blocks_second_recovery_within_10_minutes(client, test_settin
     assert r1.status_code == 200
 
     # Second breach on same flag within 10 minutes
-    b2 = make_flagsmith_webhook(
-        flag="new_checkout", timestamp="2026-11-26T14:04:00Z", prev_v2=0, new_v2=50
-    )
+    b2 = make_flagsmith_webhook(flag="new_checkout", timestamp="2026-11-26T14:04:00Z", prev_v2=0, new_v2=50)
     r_hook2 = client.post("/hooks/flagsmith", content=b2, headers={"X-Flagsmith-Signature": sign_webhook(b2)})
     run2_id = r_hook2.json()["run_ids"][0]
     pol = load_policy(test_settings.resolved_policy_path())
@@ -256,3 +264,56 @@ def test_rate_limit_blocks_second_recovery_within_10_minutes(client, test_settin
         headers={"X-API-Key": "test-api-key"},
     )
     assert r2.status_code == 429
+
+
+def test_override_conflict_explicit_confirmation_and_auto_mode(client, test_settings, monkeypatch):
+    # 1. Explicit override_conflict=True proceeds after 409 conflict
+    run_id = _drive_to_awaiting_ok(client, test_settings)
+    fake_fs = FakeFlagsmithServer(initial_v2_pct=75)
+    _patch_flagsmith(monkeypatch, fake_fs)
+
+    r_override = client.post(
+        f"/runs/{run_id}/approve",
+        json={
+            "approver": "arjun@example.com",
+            "channel": "dashboard",
+            "strategy": "restore",
+            "override_conflict": True,
+        },
+        headers={"X-API-Key": "test-api-key"},
+    )
+    assert r_override.status_code == 200
+    assert fake_fs.v2_pct == 0
+
+    # 2. mode=auto (staging-auto) automatically executes recovery on 3rd breach look
+    b_auto = make_flagsmith_webhook(
+        flag="staging_flag",
+        env="staging",
+        timestamp="2026-11-26T16:00:00Z",
+        prev_v2=0,
+        new_v2=50,
+    )
+    r_hook = client.post(
+        "/hooks/flagsmith", content=b_auto, headers={"X-Flagsmith-Signature": sign_webhook(b_auto)}
+    )
+    auto_run_id = r_hook.json()["run_ids"][0]
+    pol = load_policy(test_settings.resolved_policy_path())
+    bad_prom = MockPromConnector(
+        test_settings, counts={"staging_flag:v1": (10, 3000), "staging_flag:v2": (240, 3000)}
+    )
+    fake_fs_auto = FakeFlagsmithServer(initial_v2_pct=50)
+    _patch_flagsmith(monkeypatch, fake_fs_auto)
+
+    with get_session_factory()() as db:
+        run = db.get(GuardrailRun, auto_run_id)
+        for _ in range(3):
+            run = evaluate_run_step(
+                db,
+                run,
+                policy=pol,
+                prom=bad_prom,
+                flagsmith=FlagsmithClient(test_settings),
+                settings=test_settings,
+            )
+        assert run.state == "VERIFYING"
+        assert fake_fs_auto.v2_pct == 0

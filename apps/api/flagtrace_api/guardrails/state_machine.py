@@ -27,6 +27,7 @@ from flagtrace_api.snapshots.flagsmith_client import FlagsmithClient, FlagsmithE
 from flagtrace_api.snapshots.service import get_event_snapshots
 from flagtrace_api.stats.bayesian import (
     BayesianEvalResult,
+    evaluate_boolean_before_after,
     evaluate_error_rate_sli,
     evaluate_latency_threshold,
 )
@@ -113,17 +114,25 @@ def _build_and_save_suspects(
     lookback_start = now - timedelta(seconds=policy.defaults.lookback_s())
     window = policy.defaults.window
 
-    recent_events = db.execute(
-        select(FlagEvent)
-        .where(FlagEvent.env == incident.env, FlagEvent.received_at >= lookback_start)
-        .order_by(desc(FlagEvent.received_at))
-    ).scalars().all()
+    recent_events = (
+        db.execute(
+            select(FlagEvent)
+            .where(FlagEvent.env == incident.env, FlagEvent.received_at >= lookback_start)
+            .order_by(desc(FlagEvent.received_at))
+        )
+        .scalars()
+        .all()
+    )
 
-    recent_externals = db.execute(
-        select(ExternalEvent)
-        .where(ExternalEvent.env == incident.env, ExternalEvent.ts >= lookback_start)
-        .order_by(desc(ExternalEvent.ts))
-    ).scalars().all()
+    recent_externals = (
+        db.execute(
+            select(ExternalEvent)
+            .where(ExternalEvent.env == incident.env, ExternalEvent.ts >= lookback_start)
+            .order_by(desc(ExternalEvent.ts))
+        )
+        .scalars()
+        .all()
+    )
 
     candidates: list[SuspectCandidate] = []
     guardrail = policy.get_guardrail(breaching_run.guardrail)
@@ -218,8 +227,7 @@ def _build_and_save_suspects(
     # Replace suspect list for incident with fresh ranking
     db.query(Suspect).filter(Suspect.incident_id == incident.id).delete()
     alt_summary = [
-        {"label": r.label, "kind": r.kind, "score": r.score, "reading": r.reading}
-        for r in ranked[1:5]
+        {"label": r.label, "kind": r.kind, "score": r.score, "reading": r.reading} for r in ranked[1:5]
     ]
     for r in ranked:
         db.add(
@@ -261,7 +269,77 @@ def _evaluate_guardrail_slis(
     last_n_a, last_n_b = 0, 0
 
     for sli in guardrail.slis:
-        if not sli.threshold_only:
+        if sli.boolean_mode and not sli.threshold_only:
+            assert sli.errors_query and sli.total_query
+            event_ts = _ensure_utc(run.started_at)
+            pre_ts = event_ts - timedelta(seconds=params["window_s"])
+            h24_ts = datetime.now(UTC) - timedelta(hours=24)
+
+            r_p, d_p, ep, np_cnt, err_p_msg = prom.fetch_error_counts(
+                sli.errors_query, sli.total_query, run.flag, run.variant, window
+            )
+            r_b, d_b, eb, nb, _ = prom.fetch_error_counts(
+                sli.errors_query, sli.total_query, run.flag, run.variant, window, at_time=pre_ts
+            )
+            r_24, d_24, e24, n24, _ = prom.fetch_error_counts(
+                sli.errors_query, sli.total_query, run.flag, run.variant, window, at_time=h24_ts
+            )
+            last_n_a, last_n_b = nb, np_cnt
+            if not r_p:
+                ev_res = BayesianEvalResult(
+                    verdict="BLIND",
+                    p_worse=None,
+                    control_rate=None,
+                    treatment_rate=None,
+                    reason=f"Prometheus unreachable: {err_p_msg}",
+                )
+            elif not d_p or not d_b or not d_24 or not r_b or not r_24:
+                ev_res = BayesianEvalResult(
+                    verdict="INCONCLUSIVE",
+                    p_worse=None,
+                    control_rate=(eb / nb) if nb > 0 else None,
+                    treatment_rate=(ep / np_cnt) if np_cnt > 0 else None,
+                    reason="Missing baseline or 24h reference window for boolean flag",
+                )
+            else:
+                ev_res = evaluate_boolean_before_after(
+                    baseline_err=eb,
+                    baseline_n=nb,
+                    h24_err=e24,
+                    h24_n=n24,
+                    post_err=ep,
+                    post_n=np_cnt,
+                    p_min=sli.breach.p_worse or 0.99,
+                    rel=sli.breach.rel_increase,
+                    absd=sli.breach.abs_increase or 0.005,
+                    min_n=min_samples,
+                    draws=settings.flagtrace_bayesian_draws,
+                    seed=settings.flagtrace_bayesian_seed,
+                )
+            ASSESSMENT_VERDICTS.labels(sli=sli.name, verdict=ev_res.verdict).inc()
+            db.add(
+                Assessment(
+                    run_id=run.id,
+                    sli=sli.name,
+                    variant=run.variant,
+                    n=np_cnt,
+                    errors=ep,
+                    value=ev_res.treatment_rate,
+                    control_n=nb,
+                    control_errors=eb,
+                    control_value=ev_res.control_rate,
+                    p_worse=ev_res.p_worse,
+                    verdict=ev_res.verdict,
+                    coverage=coverage,
+                    window=window,
+                    reason=ev_res.reason,
+                )
+            )
+            verdicts.append(ev_res.verdict)
+            reasons.append(f"{sli.name}: {ev_res.reason}")
+            if ev_res.p_worse is not None:
+                max_p_worse = max(max_p_worse or 0.0, ev_res.p_worse)
+        elif not sli.threshold_only:
             assert sli.errors_query and sli.total_query
             r_a, d_a, ea, na, err_a_msg = prom.fetch_error_counts(
                 sli.errors_query, sli.total_query, run.flag, guardrail.control, window
@@ -329,12 +407,8 @@ def _evaluate_guardrail_slis(
         else:
             if not sli.latency_query:
                 continue
-            r_a, d_a, lat_a, _ = prom.fetch_latency_ms(
-                sli.latency_query, run.flag, guardrail.control, window
-            )
-            r_b, d_b, lat_b, _ = prom.fetch_latency_ms(
-                sli.latency_query, run.flag, run.variant, window
-            )
+            r_a, d_a, lat_a, _ = prom.fetch_latency_ms(sli.latency_query, run.flag, guardrail.control, window)
+            r_b, d_b, lat_b, _ = prom.fetch_latency_ms(sli.latency_query, run.flag, run.variant, window)
             if not r_a or not r_b or not d_a or not d_b:
                 # Don't fail healthy checks if optional latency histogram isn't populated, unless error_rate also missing
                 continue
@@ -395,7 +469,12 @@ def evaluate_run_step(
     guardrail = pol.get_guardrail(run.guardrail)
     if guardrail is None:
         transition_run(
-            db, run, "INCONCLUSIVE", "system:engine", pol.version, f"Guardrail '{run.guardrail}' removed from policy"
+            db,
+            run,
+            "INCONCLUSIVE",
+            "system:engine",
+            pol.version,
+            f"Guardrail '{run.guardrail}' removed from policy",
         )
         db.commit()
         return run

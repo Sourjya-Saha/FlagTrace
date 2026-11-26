@@ -66,9 +66,7 @@ def list_incidents(
         top_s = db.execute(
             select(Suspect).where(Suspect.incident_id == inc.id).order_by(desc(Suspect.score)).limit(1)
         ).scalar_one_or_none()
-        run_cnt = (
-            db.execute(select(GuardrailRun).where(GuardrailRun.incident_id == inc.id)).scalars().all()
-        )
+        run_cnt = db.execute(select(GuardrailRun).where(GuardrailRun.incident_id == inc.id)).scalars().all()
         out.append(
             IncidentSummaryOut(
                 id=inc.id,
@@ -95,14 +93,20 @@ def get_incident_detail(
     if inc is None:
         raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
 
-    runs = db.execute(
-        select(GuardrailRun).where(GuardrailRun.incident_id == inc.id).order_by(asc(GuardrailRun.id))
-    ).scalars().all()
+    runs = (
+        db.execute(
+            select(GuardrailRun).where(GuardrailRun.incident_id == inc.id).order_by(asc(GuardrailRun.id))
+        )
+        .scalars()
+        .all()
+    )
     run_ids = [r.id for r in runs]
 
-    suspects = db.execute(
-        select(Suspect).where(Suspect.incident_id == inc.id).order_by(desc(Suspect.score))
-    ).scalars().all()
+    suspects = (
+        db.execute(select(Suspect).where(Suspect.incident_id == inc.id).order_by(desc(Suspect.score)))
+        .scalars()
+        .all()
+    )
     assessments = (
         db.execute(select(Assessment).where(Assessment.run_id.in_(run_ids)).order_by(asc(Assessment.id)))
         .scalars()
@@ -136,9 +140,7 @@ def get_incident_detail(
         else []
     )
 
-    before_snap, after_snap = (
-        get_event_snapshots(db, runs[0].event_id) if runs else (None, None)
-    )
+    before_snap, after_snap = get_event_snapshots(db, runs[0].event_id) if runs else (None, None)
     current_snap: dict | None = None
     if runs and settings.flagsmith_admin_token:
         try:
@@ -148,14 +150,18 @@ def get_incident_detail(
             current_snap = None
 
     opened_utc = inc.opened_at if inc.opened_at.tzinfo else inc.opened_at.replace(tzinfo=UTC)
-    ext_rows = db.execute(
-        select(ExternalEvent)
-        .where(
-            ExternalEvent.env == inc.env,
-            ExternalEvent.ts >= opened_utc - timedelta(hours=1),
+    ext_rows = (
+        db.execute(
+            select(ExternalEvent)
+            .where(
+                ExternalEvent.env == inc.env,
+                ExternalEvent.ts >= opened_utc - timedelta(hours=1),
+            )
+            .order_by(asc(ExternalEvent.ts))
         )
-        .order_by(asc(ExternalEvent.ts))
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     grafana_url = (
         build_grafana_explore_url(
@@ -201,9 +207,13 @@ def get_incident_series(
     if inc is None:
         raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
 
-    runs = db.execute(
-        select(GuardrailRun).where(GuardrailRun.incident_id == inc.id).order_by(asc(GuardrailRun.id))
-    ).scalars().all()
+    runs = (
+        db.execute(
+            select(GuardrailRun).where(GuardrailRun.incident_id == inc.id).order_by(asc(GuardrailRun.id))
+        )
+        .scalars()
+        .all()
+    )
     if not runs:
         return IncidentSeriesOut(
             incident_id=inc.id,
@@ -228,9 +238,7 @@ def get_incident_series(
     for var in variants:
         safe_var = sanitize_label(var, "variant")
         if sli == "p95_latency":
-            promql = (
-                f'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{{flag="{safe_flag}",variant="{safe_var}"}}[1m]))) * 1000'
-            )
+            promql = f'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{{flag="{safe_flag}",variant="{safe_var}"}}[1m]))) * 1000'
         else:
             promql = (
                 f'sum(rate(http_requests_total{{status=~"5..",flag="{safe_flag}",variant="{safe_var}"}}[1m])) / '
@@ -251,11 +259,15 @@ def get_incident_series(
     now = datetime.now(UTC)
     window_start = now - timedelta(minutes=minutes)
 
-    flag_events = db.execute(
-        select(FlagEvent)
-        .where(FlagEvent.env == inc.env, FlagEvent.received_at >= window_start)
-        .order_by(asc(FlagEvent.received_at))
-    ).scalars().all()
+    flag_events = (
+        db.execute(
+            select(FlagEvent)
+            .where(FlagEvent.env == inc.env, FlagEvent.received_at >= window_start)
+            .order_by(asc(FlagEvent.received_at))
+        )
+        .scalars()
+        .all()
+    )
     for ev in flag_events:
         markers.append(
             TimelineMarker(
@@ -266,11 +278,15 @@ def get_incident_series(
             )
         )
 
-    ext_events = db.execute(
-        select(ExternalEvent)
-        .where(ExternalEvent.env == inc.env, ExternalEvent.ts >= window_start)
-        .order_by(asc(ExternalEvent.ts))
-    ).scalars().all()
+    ext_events = (
+        db.execute(
+            select(ExternalEvent)
+            .where(ExternalEvent.env == inc.env, ExternalEvent.ts >= window_start)
+            .order_by(asc(ExternalEvent.ts))
+        )
+        .scalars()
+        .all()
+    )
     for ext in ext_events:
         markers.append(
             TimelineMarker(
@@ -282,11 +298,15 @@ def get_incident_series(
         )
 
     run_ids = [r.id for r in runs]
-    transitions = db.execute(
-        select(StateTransition)
-        .where(StateTransition.run_id.in_(run_ids))
-        .order_by(asc(StateTransition.created_at))
-    ).scalars().all()
+    transitions = (
+        db.execute(
+            select(StateTransition)
+            .where(StateTransition.run_id.in_(run_ids))
+            .order_by(asc(StateTransition.created_at))
+        )
+        .scalars()
+        .all()
+    )
     for tr in transitions:
         if tr.to_state == "BREACHED":
             markers.append(

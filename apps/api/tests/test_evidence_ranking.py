@@ -113,7 +113,9 @@ def test_three_consecutive_looks_breach_and_suspect_ranking(client, test_setting
     b_chk = make_flagsmith_webhook(
         flag="new_checkout", timestamp="2026-11-26T14:02:11Z", prev_v2=0, new_v2=50
     )
-    r_chk = client.post("/hooks/flagsmith", content=b_chk, headers={"X-Flagsmith-Signature": sign_webhook(b_chk)})
+    r_chk = client.post(
+        "/hooks/flagsmith", content=b_chk, headers={"X-Flagsmith-Signature": sign_webhook(b_chk)}
+    )
     run_id = r_chk.json()["run_ids"][0]
 
     prom = MockPromConnector(

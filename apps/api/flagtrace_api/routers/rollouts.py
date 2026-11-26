@@ -126,7 +126,5 @@ def abort_rollout_endpoint(
     rollout = db.get(Rollout, rollout_id)
     if rollout is None:
         raise HTTPException(status_code=404, detail=f"Rollout {rollout_id} not found")
-    updated = abort_rollout(
-        db, rollout, settings=settings, reason=payload.reason if payload else None
-    )
+    updated = abort_rollout(db, rollout, settings=settings, reason=payload.reason if payload else None)
     return rollout_to_out(updated)

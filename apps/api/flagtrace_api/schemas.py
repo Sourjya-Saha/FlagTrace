@@ -310,9 +310,7 @@ class PreflightResultOut(BaseModel):
     variation: str
     target_percentage: int
     can_proceed: bool
-    advisory_note: str = (
-        "Advisory preflight only; FlagTrace cannot block direct edits inside Flagsmith."
-    )
+    advisory_note: str = "Advisory preflight only; FlagTrace cannot block direct edits inside Flagsmith."
     checks: list[PreflightCheckItem]
 
 

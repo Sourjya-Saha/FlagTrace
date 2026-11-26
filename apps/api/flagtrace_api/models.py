@@ -33,9 +33,7 @@ class FlagEvent(Base):
     unknown_fields: Mapped[list[str]] = mapped_column(JSONVariant, default=list)
     raw_payload: Mapped[dict] = mapped_column(JSONVariant, default=dict)
 
-    snapshots: Mapped[list["Snapshot"]] = relationship(
-        back_populates="event", cascade="all, delete-orphan"
-    )
+    snapshots: Mapped[list["Snapshot"]] = relationship(back_populates="event", cascade="all, delete-orphan")
     guardrail_runs: Mapped[list["GuardrailRun"]] = relationship(
         back_populates="event", cascade="all, delete-orphan"
     )
@@ -97,9 +95,7 @@ class Incident(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     runs: Mapped[list["GuardrailRun"]] = relationship(back_populates="incident")
-    suspects: Mapped[list["Suspect"]] = relationship(
-        back_populates="incident", cascade="all, delete-orphan"
-    )
+    suspects: Mapped[list["Suspect"]] = relationship(back_populates="incident", cascade="all, delete-orphan")
 
 
 class GuardrailRun(Base):
@@ -108,9 +104,7 @@ class GuardrailRun(Base):
     __tablename__ = "guardrail_runs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_id: Mapped[int] = mapped_column(
-        ForeignKey("flag_events.id", ondelete="CASCADE"), index=True
-    )
+    event_id: Mapped[int] = mapped_column(ForeignKey("flag_events.id", ondelete="CASCADE"), index=True)
     incident_id: Mapped[int | None] = mapped_column(
         ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -126,23 +120,15 @@ class GuardrailRun(Base):
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    verify_after_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    verify_after_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     event: Mapped[FlagEvent] = relationship(back_populates="guardrail_runs")
     incident: Mapped[Incident | None] = relationship(back_populates="runs")
-    assessments: Mapped[list["Assessment"]] = relationship(
-        back_populates="run", cascade="all, delete-orphan"
-    )
-    approvals: Mapped[list["Approval"]] = relationship(
-        back_populates="run", cascade="all, delete-orphan"
-    )
+    assessments: Mapped[list["Assessment"]] = relationship(back_populates="run", cascade="all, delete-orphan")
+    approvals: Mapped[list["Approval"]] = relationship(back_populates="run", cascade="all, delete-orphan")
     transitions: Mapped[list["StateTransition"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
@@ -154,9 +140,7 @@ class StateTransition(Base):
     __tablename__ = "state_transitions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    run_id: Mapped[int] = mapped_column(
-        ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True
-    )
+    run_id: Mapped[int] = mapped_column(ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True)
     from_state: Mapped[str] = mapped_column(String(32))
     to_state: Mapped[str] = mapped_column(String(32))
     actor: Mapped[str] = mapped_column(String(256))
@@ -174,9 +158,7 @@ class Assessment(Base):
     __tablename__ = "assessments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    run_id: Mapped[int] = mapped_column(
-        ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True
-    )
+    run_id: Mapped[int] = mapped_column(ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True)
     sli: Mapped[str] = mapped_column(String(128))
     variant: Mapped[str] = mapped_column(String(128))
     n: Mapped[int] = mapped_column(Integer, default=0)
@@ -201,9 +183,7 @@ class Suspect(Base):
     __tablename__ = "suspects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    incident_id: Mapped[int] = mapped_column(
-        ForeignKey("incidents.id", ondelete="CASCADE"), index=True
-    )
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
     event_id: Mapped[int | None] = mapped_column(
         ForeignKey("flag_events.id", ondelete="SET NULL"), nullable=True
     )
@@ -230,9 +210,7 @@ class Approval(Base):
     __tablename__ = "approvals"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    run_id: Mapped[int] = mapped_column(
-        ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True
-    )
+    run_id: Mapped[int] = mapped_column(ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True)
     decision: Mapped[str] = mapped_column(String(32))  # approve | dismiss | denied
     strategy: Mapped[str] = mapped_column(String(32), default="restore")
     approver: Mapped[str] = mapped_column(String(256))
@@ -258,9 +236,7 @@ class Recovery(Base):
     approval_id: Mapped[int | None] = mapped_column(
         ForeignKey("approvals.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    run_id: Mapped[int] = mapped_column(
-        ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True
-    )
+    run_id: Mapped[int] = mapped_column(ForeignKey("guardrail_runs.id", ondelete="CASCADE"), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(256), unique=True, index=True)
     from_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     to_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -293,13 +269,9 @@ class Rollout(Base):
     started_by: Mapped[str] = mapped_column(String(256), default="operator")
     policy_version: Mapped[int] = mapped_column(Integer, default=1)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    next_advance_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    next_advance_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     stages: Mapped[list["RolloutStage"]] = relationship(
         back_populates="rollout", cascade="all, delete-orphan", order_by="RolloutStage.stage_idx"
@@ -312,9 +284,7 @@ class RolloutStage(Base):
     __tablename__ = "rollout_stages"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    rollout_id: Mapped[int] = mapped_column(
-        ForeignKey("rollouts.id", ondelete="CASCADE"), index=True
-    )
+    rollout_id: Mapped[int] = mapped_column(ForeignKey("rollouts.id", ondelete="CASCADE"), index=True)
     stage_idx: Mapped[int] = mapped_column(Integer)
     percentage: Mapped[int] = mapped_column(Integer)
     state: Mapped[str] = mapped_column(String(32), default="PENDING")

@@ -42,9 +42,11 @@ def list_quarantined_webhooks(
     db: Session = Depends(get_db),
 ) -> list[QuarantineItemOut]:
     """List quarantined webhooks kept for inspection."""
-    rows = db.execute(
-        select(Quarantine).order_by(desc(Quarantine.id)).limit(min(200, max(1, limit)))
-    ).scalars().all()
+    rows = (
+        db.execute(select(Quarantine).order_by(desc(Quarantine.id)).limit(min(200, max(1, limit))))
+        .scalars()
+        .all()
+    )
     return [
         QuarantineItemOut(
             id=q.id,

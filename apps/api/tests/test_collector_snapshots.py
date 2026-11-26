@@ -83,16 +83,12 @@ def test_missing_fields_stay_unknown_and_partial_snapshot_disables_exact_restore
 
 def test_hash_chain_gap_marks_snapshot_partial(client):
     # Event 1: 0 -> 20
-    b1 = make_flagsmith_webhook(
-        flag="new_checkout", timestamp="2026-11-26T14:00:00Z", prev_v2=0, new_v2=20
-    )
+    b1 = make_flagsmith_webhook(flag="new_checkout", timestamp="2026-11-26T14:00:00Z", prev_v2=0, new_v2=20)
     r1 = client.post("/hooks/flagsmith", content=b1, headers={"X-Flagsmith-Signature": sign_webhook(b1)})
     assert r1.json()["snapshot_completeness"] == "COMPLETE"
 
     # Event 2: out-of-band edit happened (previous_state says 35%, not 20%!) -> hash chain gap!
-    b2 = make_flagsmith_webhook(
-        flag="new_checkout", timestamp="2026-11-26T14:05:00Z", prev_v2=35, new_v2=50
-    )
+    b2 = make_flagsmith_webhook(flag="new_checkout", timestamp="2026-11-26T14:05:00Z", prev_v2=35, new_v2=50)
     r2 = client.post("/hooks/flagsmith", content=b2, headers={"X-Flagsmith-Signature": sign_webhook(b2)})
     d2 = r2.json()
     assert d2["snapshot_completeness"] == "PARTIAL"

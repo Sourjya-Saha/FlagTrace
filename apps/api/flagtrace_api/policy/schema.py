@@ -80,6 +80,7 @@ class SliPolicy(BaseModel):
     total_query: str | None = None
     latency_query: str | None = None
     threshold_only: bool = False
+    boolean_mode: bool = False
     breach: BreachCriteria = Field(default_factory=BreachCriteria)
 
     @model_validator(mode="after")
@@ -183,9 +184,7 @@ class FlagTracePolicy(BaseModel):
             raise ValueError("Duplicate guardrail names are not allowed")
         for r in self.rollouts:
             if r.gate not in guardrail_names:
-                raise ValueError(
-                    f"Rollout for '{r.flag}' references unknown gate guardrail '{r.gate}'"
-                )
+                raise ValueError(f"Rollout for '{r.flag}' references unknown gate guardrail '{r.gate}'")
         for exp in self.experiments:
             if exp.guardrail not in guardrail_names:
                 raise ValueError(

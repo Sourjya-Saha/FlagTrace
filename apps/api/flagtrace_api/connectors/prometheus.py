@@ -155,9 +155,7 @@ class PrometheusConnector:
         """Return fraction [0, 1] of evaluations with flag attribution, or None if metric absent."""
         safe_flag = sanitize_label(flag, "flag")
         safe_window = sanitize_window(window)
-        attr_q = (
-            f'sum(increase(flagtrace_attribution_total{{flag="{safe_flag}",attributed="true"}}[{safe_window}]))'
-        )
+        attr_q = f'sum(increase(flagtrace_attribution_total{{flag="{safe_flag}",attributed="true"}}[{safe_window}]))'
         total_q = f'sum(increase(flagtrace_attribution_total{{flag="{safe_flag}"}}[{safe_window}]))'
         tot_res = self.query_scalar(total_q, at_time=at_time)
         if not tot_res.reachable or not tot_res.has_data or not tot_res.value or tot_res.value <= 0:

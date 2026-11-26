@@ -307,12 +307,12 @@ def start_rollout(
     prom_conn = prom or PrometheusConnector(cfg)
     fs_client = flagsmith or FlagsmithClient(cfg)
 
-    pol_rollout = next(
-        (r for r in pol.rollouts if r.flag == req.flag and r.environment == req.env), None
-    )
+    pol_rollout = next((r for r in pol.rollouts if r.flag == req.flag and r.environment == req.env), None)
     stages_pct = req.stages or (pol_rollout.stages if pol_rollout else [5, 20, 50])
     hold_s = req.hold_s or (pol_rollout.hold_s() if pol_rollout else 600)
-    gate = req.gate or (pol_rollout.gate if pol_rollout else (pol.guardrails[0].name if pol.guardrails else ""))
+    gate = req.gate or (
+        pol_rollout.gate if pol_rollout else (pol.guardrails[0].name if pol.guardrails else "")
+    )
     on_breach = pol_rollout.on_breach if pol_rollout else "pause_and_ask"
 
     preflight = run_preflight(

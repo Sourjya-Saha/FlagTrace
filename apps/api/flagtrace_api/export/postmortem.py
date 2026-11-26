@@ -31,9 +31,13 @@ def _fmt_ts(dt: datetime | None) -> str:
 
 def render_incident_postmortem(db: Session, incident: Incident) -> str:
     """Render an evidence-backed Markdown postmortem for an incident."""
-    runs = db.execute(
-        select(GuardrailRun).where(GuardrailRun.incident_id == incident.id).order_by(asc(GuardrailRun.id))
-    ).scalars().all()
+    runs = (
+        db.execute(
+            select(GuardrailRun).where(GuardrailRun.incident_id == incident.id).order_by(asc(GuardrailRun.id))
+        )
+        .scalars()
+        .all()
+    )
     run_ids = [r.id for r in runs]
     event_ids = [r.event_id for r in runs]
 
@@ -81,27 +85,30 @@ def render_incident_postmortem(db: Session, incident: Incident) -> str:
         else []
     )
     recoveries = (
-        db.execute(
-            select(Recovery).where(Recovery.run_id.in_(run_ids)).order_by(asc(Recovery.created_at))
-        )
+        db.execute(select(Recovery).where(Recovery.run_id.in_(run_ids)).order_by(asc(Recovery.created_at)))
         .scalars()
         .all()
         if run_ids
         else []
     )
-    suspects = db.execute(
-        select(Suspect).where(Suspect.incident_id == incident.id).order_by(Suspect.score.desc())
-    ).scalars().all()
+    suspects = (
+        db.execute(select(Suspect).where(Suspect.incident_id == incident.id).order_by(Suspect.score.desc()))
+        .scalars()
+        .all()
+    )
 
     lookback_start = (
-        (incident.opened_at.replace(tzinfo=UTC) if incident.opened_at.tzinfo is None else incident.opened_at)
-        - timedelta(hours=1)
+        incident.opened_at.replace(tzinfo=UTC) if incident.opened_at.tzinfo is None else incident.opened_at
+    ) - timedelta(hours=1)
+    ext_events = (
+        db.execute(
+            select(ExternalEvent)
+            .where(ExternalEvent.env == incident.env, ExternalEvent.ts >= lookback_start)
+            .order_by(asc(ExternalEvent.ts))
+        )
+        .scalars()
+        .all()
     )
-    ext_events = db.execute(
-        select(ExternalEvent)
-        .where(ExternalEvent.env == incident.env, ExternalEvent.ts >= lookback_start)
-        .order_by(asc(ExternalEvent.ts))
-    ).scalars().all()
 
     opened_str = _fmt_ts(incident.opened_at)
     closed_str = _fmt_ts(incident.closed_at) if incident.closed_at else "open"
@@ -122,9 +129,7 @@ def render_incident_postmortem(db: Session, incident: Incident) -> str:
             if before_s
             else f"[{ev.source}]"
         )
-        timeline_entries.append(
-            (ts, f"{_fmt_ts(ts)}  {ev.actor:<10} {ev.action} {ev.flag} {snap_tag}")
-        )
+        timeline_entries.append((ts, f"{_fmt_ts(ts)}  {ev.actor:<10} {ev.action} {ev.flag} {snap_tag}"))
     for tr in transitions:
         ts = tr.created_at if tr.created_at.tzinfo else tr.created_at.replace(tzinfo=UTC)
         if tr.to_state in ("BREACHED", "RESOLVED", "ESCALATED", "INCONCLUSIVE", "DISMISSED"):

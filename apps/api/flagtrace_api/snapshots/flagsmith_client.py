@@ -147,17 +147,45 @@ class FlagsmithClient:
                 f"No base feature state found for flag='{flag_name}' env='{env_name_or_key}'"
             )
 
+        # Fetch feature-segments metadata so integer feature_segment IDs resolve to segment names & priorities
+        fseg_by_id: dict[int, dict[str, Any]] = {}
+        if segment_overrides:
+            try:
+                with self._client() as client:
+                    fs_resp = client.get(
+                        "/api/v1/features/feature-segments/",
+                        params={"environment": env_id, "feature": feature_id},
+                    )
+                    if fs_resp.status_code < 400:
+                        fs_data = fs_resp.json()
+                        fs_items = fs_data.get("results", fs_data) if isinstance(fs_data, dict) else fs_data
+                        for item in fs_items:
+                            if isinstance(item, dict) and "id" in item:
+                                fseg_by_id[int(item["id"])] = item
+            except httpx.HTTPError:
+                pass
+
         # Attach multivariate option metadata from feature definition if needed
-        mv_opts_by_id = {
-            opt["id"]: opt for opt in feat_obj.get("multivariate_options", []) if "id" in opt
-        }
-        for mv in base_state.get("multivariate_feature_state_values", []):
-            opt = mv.get("multivariate_feature_option")
-            if isinstance(opt, int) and opt in mv_opts_by_id:
-                mv["multivariate_feature_option"] = {
-                    "id": opt,
-                    "value": mv_opts_by_id[opt].get("string_value")
-                    or mv_opts_by_id[opt].get("value"),
+        mv_opts_by_id = {opt["id"]: opt for opt in feat_obj.get("multivariate_options", []) if "id" in opt}
+        for state_obj in [base_state, *segment_overrides]:
+            for mv in state_obj.get("multivariate_feature_state_values", []):
+                opt = mv.get("multivariate_feature_option")
+                if isinstance(opt, int) and opt in mv_opts_by_id:
+                    mv["multivariate_feature_option"] = {
+                        "id": opt,
+                        "value": mv_opts_by_id[opt].get("string_value") or mv_opts_by_id[opt].get("value"),
+                    }
+        for ov in segment_overrides:
+            fs_ref = ov.get("feature_segment")
+            if isinstance(fs_ref, int) and fs_ref in fseg_by_id:
+                meta = fseg_by_id[fs_ref]
+                ov["feature_segment"] = {
+                    "id": fs_ref,
+                    "priority": meta.get("priority", 0),
+                    "segment": {
+                        "id": meta.get("segment"),
+                        "name": meta.get("segment_name", str(meta.get("segment", fs_ref))),
+                    },
                 }
 
         base_state.setdefault("_env_api_key", env_key)
@@ -187,11 +215,7 @@ class FlagsmithClient:
         existing_mv_by_val: dict[str, dict[str, Any]] = {}
         for mv in live_state.get("multivariate_feature_state_values", []):
             opt = mv.get("multivariate_feature_option")
-            val = (
-                opt.get("value") or opt.get("string_value")
-                if isinstance(opt, dict)
-                else str(opt)
-            )
+            val = opt.get("value") or opt.get("string_value") if isinstance(opt, dict) else str(opt)
             if val is not None:
                 existing_mv_by_val[str(val)] = mv
 
@@ -268,17 +292,15 @@ class FlagsmithClient:
             resp.raise_for_status()
             return resp.json()
 
-    def list_audit_logs(
-        self, project_id: int | None = None, page_size: int = 50
-    ) -> list[dict[str, Any]]:
+    def list_audit_logs(self, project_id: int | None = None, page_size: int = 50) -> list[dict[str, Any]]:
         """Fetch recent project audit logs for reconciliation."""
         if not self.settings.flagsmith_admin_token:
             return []
         pid = project_id or self.settings.flagsmith_project_id
         with self._client() as client:
             resp = client.get(
-                "/api/v1/audit/",
-                params={"project": pid, "page_size": page_size},
+                f"/api/v1/projects/{pid}/audit/",
+                params={"page_size": page_size},
             )
             resp.raise_for_status()
             data = resp.json()

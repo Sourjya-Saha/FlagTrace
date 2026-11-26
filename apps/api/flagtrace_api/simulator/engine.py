@@ -154,6 +154,7 @@ def run_evaluation_suite(
 
 def format_evaluation_markdown(report: EvaluationReport) -> str:
     """Format offline simulation output as a Markdown table."""
+
     def _fmt_time(val: float | None) -> str:
         return f"{val:.0f} s" if val is not None else "n/a"
 

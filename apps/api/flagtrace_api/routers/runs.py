@@ -136,7 +136,9 @@ def dismiss_run_endpoint(
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     if run.state not in ("BREACHED", "AWAITING_OK", "ESCALATED"):
-        raise HTTPException(status_code=409, detail=f"Run #{run_id} in state '{run.state}' cannot be dismissed")
+        raise HTTPException(
+            status_code=409, detail=f"Run #{run_id} in state '{run.state}' cannot be dismissed"
+        )
     policy = load_policy(settings.resolved_policy_path())
     try:
         updated = dismiss_run(

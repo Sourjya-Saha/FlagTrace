@@ -70,10 +70,18 @@ def canonicalize_feature_state(
     overrides_list: list[dict[str, Any]] = []
     if segment_overrides:
         for ov in segment_overrides:
-            seg = ov.get("feature_segment") or {}
+            raw_seg = ov.get("feature_segment")
+            seg = raw_seg if isinstance(raw_seg, dict) else {}
             seg_info = seg.get("segment") if isinstance(seg.get("segment"), dict) else {}
-            seg_id = seg_info.get("id") or seg.get("segment") or ov.get("segment_id")
-            seg_name = seg_info.get("name") or ov.get("segment_name") or str(seg_id or "")
+            seg_id = (
+                seg_info.get("id")
+                or (seg.get("segment") if isinstance(seg.get("segment"), int) else None)
+                or ov.get("segment_id")
+                or (raw_seg if isinstance(raw_seg, int) else None)
+            )
+            seg_name = (
+                seg_info.get("name") or seg.get("segment_name") or ov.get("segment_name") or str(seg_id or "")
+            )
             overrides_list.append(
                 {
                     "segment_id": seg_id,
@@ -84,7 +92,7 @@ def canonicalize_feature_state(
                     "variants": _extract_mv_variants(ov),
                 }
             )
-    elif raw_state.get("feature_segment"):
+    elif isinstance(raw_state.get("feature_segment"), dict):
         seg = raw_state["feature_segment"]
         seg_info = seg.get("segment") if isinstance(seg.get("segment"), dict) else {}
         overrides_list.append(
@@ -104,8 +112,7 @@ def canonicalize_feature_state(
 
     # Strip internal option_id from the semantic hash payload so webhook vs Admin API match cleanly
     hash_variants = [
-        {"value": v["value"], "percentage_allocation": v["percentage_allocation"]}
-        for v in variants
+        {"value": v["value"], "percentage_allocation": v["percentage_allocation"]} for v in variants
     ]
     hash_overrides = [
         {

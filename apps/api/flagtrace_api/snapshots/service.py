@@ -59,11 +59,27 @@ def capture_event_snapshots(
 
         # Hash-chain verification against prior after-snapshot if one exists
         if prev_after_snap is not None and prev_after_snap.state_hash != before_hash:
-            completeness = "PARTIAL"
-            chain_note = (
-                f"Hash chain gap: prior snapshot {prev_after_snap.state_hash[:12]} "
-                f"!= webhook previous {before_hash[:12]}"
+            # When webhook_previous lacks unrelated segment_overrides that were enriched via Admin API
+            base_match = (
+                not canon_before.get("segment_overrides")
+                and bool(prev_after_snap.state_json.get("segment_overrides"))
+                and {
+                    "enabled": canon_before.get("enabled"),
+                    "value": canon_before.get("value"),
+                    "variants": canon_before.get("variants"),
+                }
+                == {
+                    "enabled": prev_after_snap.state_json.get("enabled"),
+                    "value": prev_after_snap.state_json.get("value"),
+                    "variants": prev_after_snap.state_json.get("variants"),
+                }
             )
+            if not base_match:
+                completeness = "PARTIAL"
+                chain_note = (
+                    f"Hash chain gap: prior snapshot {prev_after_snap.state_hash[:12]} "
+                    f"!= webhook previous {before_hash[:12]}"
+                )
 
         before_snap = Snapshot(
             event_id=event.id,
@@ -190,9 +206,11 @@ def capture_rolling_snapshot(
 
 def get_event_snapshots(db: Session, event_id: int) -> tuple[Snapshot | None, Snapshot | None]:
     """Return (before_snapshot, after_snapshot) for an event."""
-    snaps = db.execute(
-        select(Snapshot).where(Snapshot.event_id == event_id).order_by(Snapshot.id.asc())
-    ).scalars().all()
+    snaps = (
+        db.execute(select(Snapshot).where(Snapshot.event_id == event_id).order_by(Snapshot.id.asc()))
+        .scalars()
+        .all()
+    )
     before = next((s for s in snaps if s.phase == "before"), None)
     after = next((s for s in snaps if s.phase == "after"), None)
     return before, after

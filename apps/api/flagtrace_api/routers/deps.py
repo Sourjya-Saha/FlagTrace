@@ -60,12 +60,14 @@ def build_grafana_explore_url(
 ) -> str:
     """Construct a Grafana Explore deep link for the incident time window, flag, and variant."""
     s_utc = start if start.tzinfo else start.replace(tzinfo=UTC)
-    e_utc = (end if end and end.tzinfo else (end.replace(tzinfo=UTC) if end else datetime.now(UTC)))
+    e_utc = end if end and end.tzinfo else (end.replace(tzinfo=UTC) if end else datetime.now(UTC))
     from_ms = int((s_utc - timedelta(minutes=10)).timestamp() * 1000)
     to_ms = int((e_utc + timedelta(minutes=5)).timestamp() * 1000)
     var_filter = f',variant="{variant}"' if variant else ""
     expr = f'sum by (variant) (rate(http_requests_total{{flag="{flag}"{var_filter}}}[1m]))'
-    left = quote(f'{{"datasource":"Prometheus","queries":[{{"refId":"A","expr":{expr!r}}}],"range":{{"from":"{from_ms}","to":"{to_ms}"}}}}')
+    left = quote(
+        f'{{"datasource":"Prometheus","queries":[{{"refId":"A","expr":{expr!r}}}],"range":{{"from":"{from_ms}","to":"{to_ms}"}}}}'
+    )
     return f"{grafana_url.rstrip('/')}/explore?left={left}"
 
 
@@ -87,9 +89,11 @@ def snapshot_to_out(s: Snapshot) -> SnapshotOut:
 
 
 def event_to_out(db: Session, ev: FlagEvent) -> FlagEventOut:
-    snaps = db.execute(
-        select(Snapshot).where(Snapshot.event_id == ev.id).order_by(asc(Snapshot.id))
-    ).scalars().all()
+    snaps = (
+        db.execute(select(Snapshot).where(Snapshot.event_id == ev.id).order_by(asc(Snapshot.id)))
+        .scalars()
+        .all()
+    )
     return FlagEventOut(
         id=ev.id,
         source_ts=ev.source_ts,
@@ -210,23 +214,24 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
     cfg = settings or get_settings()
     before_s, after_s = get_event_snapshots(db, run.event_id)
     exact_ok = bool(
-        before_s is not None
-        and before_s.completeness == "COMPLETE"
-        and before_s.provenance != "unknown"
+        before_s is not None and before_s.completeness == "COMPLETE" and before_s.provenance != "unknown"
     )
-    latest_assess = db.execute(
-        select(Assessment)
-        .where(Assessment.run_id == run.id)
-        .order_by(desc(Assessment.id))
-        .limit(5)
-    ).scalars().all()
+    latest_assess = (
+        db.execute(
+            select(Assessment).where(Assessment.run_id == run.id).order_by(desc(Assessment.id)).limit(5)
+        )
+        .scalars()
+        .all()
+    )
     suspects: list[SuspectOut] = []
     if run.incident_id:
-        s_rows = db.execute(
-            select(Suspect)
-            .where(Suspect.incident_id == run.incident_id)
-            .order_by(desc(Suspect.score))
-        ).scalars().all()
+        s_rows = (
+            db.execute(
+                select(Suspect).where(Suspect.incident_id == run.incident_id).order_by(desc(Suspect.score))
+            )
+            .scalars()
+            .all()
+        )
         suspects = [suspect_to_out(s) for s in s_rows]
 
     return GuardrailRunOut(

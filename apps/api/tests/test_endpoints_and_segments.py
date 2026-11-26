@@ -86,3 +86,20 @@ def test_notified_dismiss_series_guardrails_healthz_metrics(client, test_setting
         headers={"X-Flagsmith-Signature": sign_webhook(seg_body)},
     )
     assert seg_resp.status_code == 200
+
+
+def test_canonical_handles_integer_feature_segment_from_admin_api():
+    base = {"enabled": True, "feature_state_value": "v1", "multivariate_feature_state_values": []}
+    overrides = [
+        {
+            "id": 2,
+            "enabled": True,
+            "feature_state_value": {"type": "unicode", "string_value": "v2"},
+            "feature_segment": 1,
+            "multivariate_feature_state_values": [],
+        }
+    ]
+    canon = canonicalize_feature_state(base, segment_overrides=overrides)
+    assert len(canon["segment_overrides"]) == 1
+    assert canon["segment_overrides"][0]["segment_name"] == "1"
+    assert canon["segment_overrides"][0]["value"] == "v2"

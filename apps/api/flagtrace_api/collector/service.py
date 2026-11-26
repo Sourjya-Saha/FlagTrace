@@ -64,8 +64,7 @@ def _quarantine_webhook(
     raw_body: bytes,
 ) -> Quarantine:
     redacted_headers = {
-        k: ("<redacted>" if k.lower() in ("authorization", "cookie") else v)
-        for k, v in headers.items()
+        k: ("<redacted>" if k.lower() in ("authorization", "cookie") else v) for k, v in headers.items()
     }
     entry = Quarantine(
         reason=reason,
@@ -147,7 +146,9 @@ def ingest_flagsmith_webhook(
 
     new_state = data.get("new_state")
     prev_state = data.get("previous_state")
-    state_for_meta = new_state if isinstance(new_state, dict) else (prev_state if isinstance(prev_state, dict) else None)
+    state_for_meta = (
+        new_state if isinstance(new_state, dict) else (prev_state if isinstance(prev_state, dict) else None)
+    )
 
     if not state_for_meta:
         q = _quarantine_webhook(db, f"No feature state in {event_type} webhook", headers, raw_body)
@@ -192,9 +193,7 @@ def ingest_flagsmith_webhook(
     )
     dedupe_key = hashlib.sha256(dedupe_basis.encode("utf-8")).hexdigest()
 
-    existing = db.execute(
-        select(FlagEvent).where(FlagEvent.dedupe_key == dedupe_key)
-    ).scalar_one_or_none()
+    existing = db.execute(select(FlagEvent).where(FlagEvent.dedupe_key == dedupe_key)).scalar_one_or_none()
     if existing is not None:
         WEBHOOKS_RECEIVED.labels(outcome="duplicate").inc()
         return WebhookIngestResponse(
@@ -354,18 +353,14 @@ def reconcile_audit_logs(
         created_dt = _parse_ts(entry.get("created_date")) or datetime.now(UTC)
         author_obj = entry.get("author") or {}
         actor = (
-            author_obj.get("email")
-            if isinstance(author_obj, dict) and author_obj.get("email")
-            else "unknown"
+            author_obj.get("email") if isinstance(author_obj, dict) and author_obj.get("email") else "unknown"
         )
         audit_id = entry.get("id")
         dedupe_key = hashlib.sha256(
             f"audit:{audit_id}:{env_name}:{flag_name}:{entry.get('created_date')}".encode()
         ).hexdigest()
 
-        exists = db.execute(
-            select(FlagEvent).where(FlagEvent.dedupe_key == dedupe_key)
-        ).scalar_one_or_none()
+        exists = db.execute(select(FlagEvent).where(FlagEvent.dedupe_key == dedupe_key)).scalar_one_or_none()
         if exists:
             continue
 

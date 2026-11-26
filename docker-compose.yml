@@ -10,6 +10,10 @@ x-flagsmith-env: &flagsmith-env
   PROMETHEUS_ENABLED: "true"
   EXPERIMENTATION_ENABLED: "true"
   ALLOW_REGISTRATION_WITHOUT_INVITE: "true"
+  SSRF_ALLOWED_HOSTS: "flagtrace-api.local,localhost,127.0.0.1"
+
+networks:
+  default:
 
 volumes:
   flagtrace_pgdata:
@@ -114,6 +118,10 @@ services:
       - ./flagtrace.yaml:/app/flagtrace.yaml:ro
     ports:
       - "8080:8080"
+    networks:
+      default:
+        aliases:
+          - flagtrace-api.local
     depends_on:
       flagtrace-postgres:
         condition: service_healthy

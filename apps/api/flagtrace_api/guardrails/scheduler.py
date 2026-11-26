@@ -37,12 +37,16 @@ def run_due_guardrails_once() -> int:
     processed = 0
 
     with get_session_factory()() as db:
-        obs_runs = db.execute(
-            select(GuardrailRun).where(
-                GuardrailRun.state == "OBSERVING",
-                (GuardrailRun.next_check_at.is_(None)) | (GuardrailRun.next_check_at <= now),
+        obs_runs = (
+            db.execute(
+                select(GuardrailRun).where(
+                    GuardrailRun.state == "OBSERVING",
+                    (GuardrailRun.next_check_at.is_(None)) | (GuardrailRun.next_check_at <= now),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for run in obs_runs:
             try:
                 evaluate_run_step(db, run, policy=policy, prom=prom, flagsmith=fs_client, settings=settings)
@@ -51,12 +55,16 @@ def run_due_guardrails_once() -> int:
                 logger.exception("Error evaluating OBSERVING run %s: %s", run.id, exc)
                 db.rollback()
 
-        ver_runs = db.execute(
-            select(GuardrailRun).where(
-                GuardrailRun.state == "VERIFYING",
-                (GuardrailRun.verify_after_at.is_(None)) | (GuardrailRun.verify_after_at <= now),
+        ver_runs = (
+            db.execute(
+                select(GuardrailRun).where(
+                    GuardrailRun.state == "VERIFYING",
+                    (GuardrailRun.verify_after_at.is_(None)) | (GuardrailRun.verify_after_at <= now),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for run in ver_runs:
             try:
                 evaluate_run_step(db, run, policy=policy, prom=prom, flagsmith=fs_client, settings=settings)
@@ -65,9 +73,7 @@ def run_due_guardrails_once() -> int:
                 logger.exception("Error verifying run %s: %s", run.id, exc)
                 db.rollback()
 
-        active_rollouts = db.execute(
-            select(Rollout).where(Rollout.state == "RUNNING")
-        ).scalars().all()
+        active_rollouts = db.execute(select(Rollout).where(Rollout.state == "RUNNING")).scalars().all()
         for rollout in active_rollouts:
             try:
                 tick_rollout(db, rollout, policy=policy, prom=prom, flagsmith=fs_client, settings=settings)
