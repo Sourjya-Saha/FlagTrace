@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: flagtrace-api
+    static_configs:
+      - targets: ["flagtrace-api:8080", "host.docker.internal:8080"]
+
+  - job_name: shopkart
+    static_configs:
+      - targets: ["shopkart:8081", "host.docker.internal:8081"]

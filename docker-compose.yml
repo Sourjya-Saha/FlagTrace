@@ -1,0 +1,121 @@
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:password@flagsmith-postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: "true"
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: "*"
+  FLAGSMITH_DOMAIN: localhost:8000
+  DJANGO_SECRET_KEY: flagtrace-local-dev-secret-key
+  WAREHOUSE_CREDENTIALS_SECRET: flagtrace-local-warehouse-secret
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: "true"
+  EXPERIMENTATION_ENABLED: "true"
+  ALLOW_REGISTRATION_WITHOUT_INVITE: "true"
+
+volumes:
+  flagtrace_pgdata:
+  flagsmith_pgdata:
+  prometheus_data:
+
+services:
+  flagtrace-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${FLAGTRACE_DB_USER:-flagtrace}
+      POSTGRES_PASSWORD: ${FLAGTRACE_DB_PASSWORD:-flagtrace}
+      POSTGRES_DB: ${FLAGTRACE_DB_NAME:-flagtrace}
+    ports:
+      - "5433:5432"
+    volumes:
+      - flagtrace_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FLAGTRACE_DB_USER:-flagtrace} -d ${FLAGTRACE_DB_NAME:-flagtrace}"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  flagsmith-postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: flagsmith
+    volumes:
+      - flagsmith_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d flagsmith -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  flagsmith-migrate:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    command: ["migrate"]
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      flagsmith-postgres:
+        condition: service_healthy
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      <<: *flagsmith-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      flagsmith-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    command: ["run-task-processor"]
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      flagsmith-migrate:
+        condition: service_completed_successfully
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  flagtrace-api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${FLAGTRACE_DB_USER:-flagtrace}:${FLAGTRACE_DB_PASSWORD:-flagtrace}@flagtrace-postgres:5432/${FLAGTRACE_DB_NAME:-flagtrace}
+      FLAGSMITH_URL: http://flagsmith:8000
+      FLAGSMITH_ADMIN_TOKEN: ${FLAGSMITH_ADMIN_TOKEN:-}
+      FLAGSMITH_WEBHOOK_SECRET: ${FLAGSMITH_WEBHOOK_SECRET:-dev-webhook-secret}
+      FLAGSMITH_PROJECT_ID: ${FLAGSMITH_PROJECT_ID:-1}
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: ${GRAFANA_URL:-http://localhost:3001}
+      FLAGTRACE_POLICY_PATH: /app/flagtrace.yaml
+      FLAGTRACE_API_KEY: ${FLAGTRACE_API_KEY:-dev-flagtrace-api-key}
+      FLAGTRACE_SCHEDULER_ENABLED: ${FLAGTRACE_SCHEDULER_ENABLED:-true}
+      FLAGTRACE_AUDIT_POLL_ENABLED: ${FLAGTRACE_AUDIT_POLL_ENABLED:-true}
+    volumes:
+      - ./flagtrace.yaml:/app/flagtrace.yaml:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      flagtrace-postgres:
+        condition: service_healthy
+      prometheus:
+        condition: service_started

@@ -1,0 +1,63 @@
+# flagtrace.yaml — FlagTrace Policy-as-Code Configuration
+version: 3  # policy version is stored on every action it causes
+
+defaults:
+  grace: 30s
+  window: 5m
+  looks: 3
+  step: 30s
+  min_samples: 1000
+  mode: approve
+  lookback: 60m
+  min_attribution_coverage: 0.90
+  snapshot_max_age: 300s
+
+approvers:
+  - "arjun@example.com"
+  - "meera@example.com"
+  - "srinjoy356@gmail.com"
+
+guardrails:
+  - name: checkout-health
+    flags:
+      - "new_checkout"
+      - "checkout_*"
+    environments:
+      - "production"
+    control: "v1"
+    slis:
+      - name: error_rate
+        errors_query: 'sum(increase(http_requests_total{route="/checkout",status=~"5..",flag="{flag}",variant="{variant}"}[{window}]))'
+        total_query: 'sum(increase(http_requests_total{route="/checkout",flag="{flag}",variant="{variant}"}[{window}]))'
+        breach:
+          p_worse: 0.99
+          rel_increase: 0.25
+          abs_increase: 0.005
+      - name: p95_latency
+        threshold_only: true
+        latency_query: 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="/checkout",flag="{flag}",variant="{variant}"}[{window}])))'
+        breach:
+          rel_increase: 0.50
+          abs_increase_ms: 150
+    action:
+      mode: approve
+      notify: "#incidents"
+      approval_expiry: 15m
+      verify_after: 90s
+
+rollouts:
+  - flag: new_checkout
+    environment: production
+    variation: v2
+    stages: [5, 20, 50]
+    hold: 10m
+    gate: checkout-health
+    on_breach: pause_and_ask
+
+experiments:
+  - flag: new_checkout
+    environment: production
+    control: "v1"
+    treatments:
+      - "v2"
+    guardrail: checkout-health

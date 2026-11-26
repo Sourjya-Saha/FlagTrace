@@ -1,0 +1,3932 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FlagTrace Core Engine API",
+    "description": "Open-source reliability layer for Flagsmith: verified change collector, provenance-aware snapshots, Bayesian guardrail evidence, conflict-safe revert, recovery verification, and Guarded Rollout Runner.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/hooks/flagsmith": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Receive Flagsmith Webhook",
+        "description": "Verify Flagsmith webhook signature, deduplicate, snapshot, and arm guardrails.",
+        "operationId": "receive_flagsmith_webhook_hooks_flagsmith_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookIngestResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quarantine": {
+      "get": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "List Quarantined Webhooks",
+        "description": "List quarantined webhooks kept for inspection.",
+        "operationId": "list_quarantined_webhooks_quarantine_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuarantineItemOut"
+                  },
+                  "title": "Response List Quarantined Webhooks Quarantine Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/external-events": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Post External Event",
+        "description": "Ingest CI/CD deploy or incident markers onto the unified timeline.",
+        "operationId": "post_external_event_external_events_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalEventCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalEventOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Events",
+        "description": "Return cursor-paged flag change events plus matching external deploy events.",
+        "operationId": "list_events_events_get",
+        "parameters": [
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Env"
+            }
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flag"
+            }
+          },
+          {
+            "name": "after_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "List Incidents",
+        "operationId": "list_incidents_incidents_get",
+        "parameters": [
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Env"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentSummaryOut"
+                  },
+                  "title": "Response List Incidents Incidents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Incident Detail",
+        "operationId": "get_incident_detail_incidents__incident_id__get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/series": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Incident Series",
+        "description": "Proxied Prometheus range query per variation + timeline markers for incident charts.",
+        "operationId": "get_incident_series_incidents__incident_id__series_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "sli",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "error_rate",
+              "title": "Sli"
+            }
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 360,
+              "minimum": 5,
+              "default": 30,
+              "title": "Minutes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentSeriesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "List Runs",
+        "description": "List guardrail runs (supports Slack bot polling via ?state=AWAITING_OK&notified=false).",
+        "operationId": "list_runs_runs_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "notified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Notified"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GuardrailRunOut"
+                  },
+                  "title": "Response List Runs Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get Run",
+        "operationId": "get_run_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/notified": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Mark Run Notified",
+        "description": "Mark a run as notified by the Slack Socket Mode bot.",
+        "operationId": "mark_run_notified_runs__run_id__notified_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/approve": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Approve Run Recovery",
+        "description": "Authorise and execute recovery (restore, disable, or escalate) with conflict checking.",
+        "operationId": "approve_run_recovery_runs__run_id__approve_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryActionOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictDiffOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/dismiss": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Dismiss Run Endpoint",
+        "description": "Authorise and dismiss a guardrail run with an audited reason.",
+        "operationId": "dismiss_run_endpoint_runs__run_id__dismiss_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preflight": {
+      "post": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Check Preflight",
+        "description": "Run advisory preflight checks for a proposed rollout stage.",
+        "operationId": "check_preflight_preflight_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreflightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreflightResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rollouts": {
+      "get": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "List Rollouts",
+        "operationId": "list_rollouts_rollouts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RolloutOut"
+                  },
+                  "title": "Response List Rollouts Rollouts Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Create Rollout",
+        "description": "Start a Guarded Rollout controlled by FlagTrace via Flagsmith Admin API.",
+        "operationId": "create_rollout_rollouts_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolloutStartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rollouts/{rollout_id}": {
+      "get": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Get Rollout",
+        "operationId": "get_rollout_rollouts__rollout_id__get",
+        "parameters": [
+          {
+            "name": "rollout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rollout Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rollouts/{rollout_id}/pause": {
+      "post": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Pause Rollout Endpoint",
+        "operationId": "pause_rollout_endpoint_rollouts__rollout_id__pause_post",
+        "parameters": [
+          {
+            "name": "rollout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rollout Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RolloutActionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rollouts/{rollout_id}/resume": {
+      "post": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Resume Rollout Endpoint",
+        "operationId": "resume_rollout_endpoint_rollouts__rollout_id__resume_post",
+        "parameters": [
+          {
+            "name": "rollout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rollout Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rollouts/{rollout_id}/abort": {
+      "post": {
+        "tags": [
+          "rollouts"
+        ],
+        "summary": "Abort Rollout Endpoint",
+        "operationId": "abort_rollout_endpoint_rollouts__rollout_id__abort_post",
+        "parameters": [
+          {
+            "name": "rollout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rollout Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RolloutActionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/guardrails": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Get Guardrails Status",
+        "description": "Return active policy guardrails, approvers, and counts of active runs.",
+        "operationId": "get_guardrails_status_guardrails_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailsStatusOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/policy/validate": {
+      "post": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Validate Policy",
+        "description": "Validate candidate flagtrace.yaml content and return readable errors.",
+        "operationId": "validate_policy_policy_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyValidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyValidateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/policy/dry-run": {
+      "post": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Dry Run Policy",
+        "description": "Simulate a policy evaluation against hypothetical counts without modifying state.",
+        "operationId": "dry_run_policy_policy_dry_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDryRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDryRunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/export/postmortem/{incident_id}": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export Postmortem",
+        "description": "Export an evidence-backed Markdown postmortem report for an incident.",
+        "operationId": "export_postmortem_export_postmortem__incident_id__get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/export/audit": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export Audit",
+        "description": "Export JSON audit bundle across events, incidents, approvals, and recoveries.",
+        "operationId": "export_audit_export_audit_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/experiments": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "List Experiments",
+        "description": "Return F17 Experiment Reliability Lens per variation for configured experiments.",
+        "operationId": "list_experiments_experiments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentLensOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Experiments Experiments Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthzOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Prometheus Metrics",
+        "description": "Expose FlagTrace's own Prometheus metrics.",
+        "operationId": "prometheus_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApprovalOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "authorized": {
+            "type": "boolean",
+            "title": "Authorized"
+          },
+          "override_conflict": {
+            "type": "boolean",
+            "title": "Override Conflict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "decision",
+          "strategy",
+          "approver",
+          "channel",
+          "ts",
+          "authorized",
+          "override_conflict"
+        ],
+        "title": "ApprovalOut"
+      },
+      "ApproveRequest": {
+        "properties": {
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "dashboard"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "restore",
+              "disable",
+              "escalate"
+            ],
+            "title": "Strategy",
+            "default": "restore"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "override_conflict": {
+            "type": "boolean",
+            "title": "Override Conflict",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approver"
+        ],
+        "title": "ApproveRequest"
+      },
+      "AssessmentOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "sli": {
+            "type": "string",
+            "title": "Sli"
+          },
+          "variant": {
+            "type": "string",
+            "title": "Variant"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "control_n": {
+            "type": "integer",
+            "title": "Control N"
+          },
+          "control_errors": {
+            "type": "integer",
+            "title": "Control Errors"
+          },
+          "control_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control Value"
+          },
+          "p_worse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Worse"
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "window": {
+            "type": "string",
+            "title": "Window"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "sli",
+          "variant",
+          "n",
+          "errors",
+          "control_n",
+          "control_errors",
+          "verdict",
+          "window",
+          "created_at"
+        ],
+        "title": "AssessmentOut"
+      },
+      "AuditExportOut": {
+        "properties": {
+          "exported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Exported At"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FlagEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "external_events": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalEventOut"
+            },
+            "type": "array",
+            "title": "External Events"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentSummaryOut"
+            },
+            "type": "array",
+            "title": "Incidents"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "type": "array",
+            "title": "Approvals"
+          },
+          "recoveries": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryOut"
+            },
+            "type": "array",
+            "title": "Recoveries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exported_at",
+          "policy_version",
+          "events",
+          "external_events",
+          "incidents",
+          "approvals",
+          "recoveries"
+        ],
+        "title": "AuditExportOut"
+      },
+      "ConflictDiffOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "expected_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Hash"
+          },
+          "current_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Hash"
+          },
+          "before_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before State"
+          },
+          "after_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After State"
+          },
+          "current_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current State"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ConflictDiffOut"
+      },
+      "DismissRequest": {
+        "properties": {
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "dashboard"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": "Dismissed by operator"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approver"
+        ],
+        "title": "DismissRequest"
+      },
+      "EventListResponse": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FlagEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "external_events": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalEventOut"
+            },
+            "type": "array",
+            "title": "External Events"
+          },
+          "next_after_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "title": "EventListResponse"
+      },
+      "ExperimentLensOut": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "guardrail": {
+            "type": "string",
+            "title": "Guardrail"
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentVariationMetrics"
+            },
+            "type": "array",
+            "title": "Variations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "environment",
+          "guardrail",
+          "recommendation",
+          "variations"
+        ],
+        "title": "ExperimentLensOut"
+      },
+      "ExperimentVariationMetrics": {
+        "properties": {
+          "variation": {
+            "type": "string",
+            "title": "Variation"
+          },
+          "is_control": {
+            "type": "boolean",
+            "title": "Is Control"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "p_worse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Worse"
+          },
+          "p95_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Latency Ms"
+          },
+          "conversion_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversion Rate"
+          },
+          "reliability_status": {
+            "type": "string",
+            "enum": [
+              "CONTROL",
+              "OK",
+              "WORSE",
+              "INCONCLUSIVE",
+              "BLIND"
+            ],
+            "title": "Reliability Status"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variation",
+          "is_control",
+          "n",
+          "errors",
+          "reliability_status",
+          "note"
+        ],
+        "title": "ExperimentVariationMetrics"
+      },
+      "ExternalEventCreate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deploy",
+              "incident",
+              "annotation"
+            ],
+            "title": "Kind",
+            "default": "deploy"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor",
+            "default": "ci"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "ref"
+        ],
+        "title": "ExternalEventCreate"
+      },
+      "ExternalEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "details_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details Json"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ts",
+          "kind",
+          "service",
+          "env",
+          "ref",
+          "actor",
+          "details_json",
+          "created_at"
+        ],
+        "title": "ExternalEventOut"
+      },
+      "FlagEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ts"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "dedupe_key": {
+            "type": "string",
+            "title": "Dedupe Key"
+          },
+          "unknown_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown Fields"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "type": "array",
+            "title": "Snapshots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "received_at",
+          "env",
+          "flag",
+          "actor",
+          "action",
+          "source",
+          "dedupe_key",
+          "unknown_fields"
+        ],
+        "title": "FlagEventOut"
+      },
+      "GuardrailRunOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "integer",
+            "title": "Event Id"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "guardrail": {
+            "type": "string",
+            "title": "Guardrail"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "variant": {
+            "type": "string",
+            "title": "Variant"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "looks": {
+            "type": "integer",
+            "title": "Looks"
+          },
+          "consecutive_breaches": {
+            "type": "integer",
+            "title": "Consecutive Breaches"
+          },
+          "notified": {
+            "type": "boolean",
+            "title": "Notified"
+          },
+          "notified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notified At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "exact_restore_allowed": {
+            "type": "boolean",
+            "title": "Exact Restore Allowed",
+            "default": false
+          },
+          "before_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_assessments": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentOut"
+            },
+            "type": "array",
+            "title": "Latest Assessments"
+          },
+          "suspects": {
+            "items": {
+              "$ref": "#/components/schemas/SuspectOut"
+            },
+            "type": "array",
+            "title": "Suspects"
+          },
+          "grafana_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grafana Url"
+          },
+          "causality_note": {
+            "type": "string",
+            "title": "Causality Note",
+            "default": "Causality not established"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "guardrail",
+          "env",
+          "flag",
+          "variant",
+          "state",
+          "policy_version",
+          "looks",
+          "consecutive_breaches",
+          "notified",
+          "started_at",
+          "updated_at"
+        ],
+        "title": "GuardrailRunOut"
+      },
+      "GuardrailStatusItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          },
+          "control": {
+            "type": "string",
+            "title": "Control"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "active_runs": {
+            "type": "integer",
+            "title": "Active Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "flags",
+          "environments",
+          "control",
+          "mode",
+          "policy_version",
+          "active_runs"
+        ],
+        "title": "GuardrailStatusItem"
+      },
+      "GuardrailsStatusOut": {
+        "properties": {
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Approvers"
+          },
+          "guardrails": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailStatusItem"
+            },
+            "type": "array",
+            "title": "Guardrails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy_version",
+          "approvers",
+          "guardrails"
+        ],
+        "title": "GuardrailsStatusOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthzOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "boolean",
+            "title": "Database"
+          },
+          "prometheus": {
+            "type": "boolean",
+            "title": "Prometheus"
+          },
+          "flagsmith": {
+            "type": "boolean",
+            "title": "Flagsmith"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "scheduler_running": {
+            "type": "boolean",
+            "title": "Scheduler Running"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "prometheus",
+          "flagsmith",
+          "policy_version",
+          "scheduler_running"
+        ],
+        "title": "HealthzOut"
+      },
+      "IncidentDetailOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "causality_note": {
+            "type": "string",
+            "title": "Causality Note",
+            "default": "Causality not established"
+          },
+          "grafana_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grafana Url"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailRunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "suspects": {
+            "items": {
+              "$ref": "#/components/schemas/SuspectOut"
+            },
+            "type": "array",
+            "title": "Suspects"
+          },
+          "assessments": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentOut"
+            },
+            "type": "array",
+            "title": "Assessments"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "type": "array",
+            "title": "Approvals"
+          },
+          "recoveries": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryOut"
+            },
+            "type": "array",
+            "title": "Recoveries"
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/StateTransitionOut"
+            },
+            "type": "array",
+            "title": "Transitions"
+          },
+          "before_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_snapshot": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Snapshot"
+          },
+          "external_events": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalEventOut"
+            },
+            "type": "array",
+            "title": "External Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "env",
+          "title",
+          "opened_at",
+          "status",
+          "runs",
+          "suspects",
+          "assessments",
+          "approvals",
+          "recoveries",
+          "transitions"
+        ],
+        "title": "IncidentDetailOut"
+      },
+      "IncidentSeriesOut": {
+        "properties": {
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "sli": {
+            "type": "string",
+            "title": "Sli"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "telemetry_status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "BLIND"
+            ],
+            "title": "Telemetry Status"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/VariantSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineMarker"
+            },
+            "type": "array",
+            "title": "Markers"
+          },
+          "grafana_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grafana Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "sli",
+          "minutes",
+          "telemetry_status",
+          "series",
+          "markers"
+        ],
+        "title": "IncidentSeriesOut"
+      },
+      "IncidentSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "top_suspect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspectOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_count": {
+            "type": "integer",
+            "title": "Run Count",
+            "default": 0
+          },
+          "causality_note": {
+            "type": "string",
+            "title": "Causality Note",
+            "default": "Causality not established"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "env",
+          "title",
+          "opened_at",
+          "status"
+        ],
+        "title": "IncidentSummaryOut"
+      },
+      "PolicyDryRunRequest": {
+        "properties": {
+          "yaml_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yaml Content"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "control_errors": {
+            "type": "integer",
+            "title": "Control Errors"
+          },
+          "control_total": {
+            "type": "integer",
+            "title": "Control Total"
+          },
+          "treatment_errors": {
+            "type": "integer",
+            "title": "Treatment Errors"
+          },
+          "treatment_total": {
+            "type": "integer",
+            "title": "Treatment Total"
+          },
+          "consecutive_looks": {
+            "type": "integer",
+            "title": "Consecutive Looks",
+            "default": 3
+          },
+          "attribution_coverage": {
+            "type": "number",
+            "title": "Attribution Coverage",
+            "default": 1.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "control_errors",
+          "control_total",
+          "treatment_errors",
+          "treatment_total"
+        ],
+        "title": "PolicyDryRunRequest"
+      },
+      "PolicyDryRunResponse": {
+        "properties": {
+          "matched_guardrails": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Guardrails"
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "p_worse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Worse"
+          },
+          "control_rate": {
+            "type": "number",
+            "title": "Control Rate"
+          },
+          "treatment_rate": {
+            "type": "number",
+            "title": "Treatment Rate"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matched_guardrails",
+          "verdict",
+          "control_rate",
+          "treatment_rate",
+          "reason"
+        ],
+        "title": "PolicyDryRunResponse"
+      },
+      "PolicyValidateRequest": {
+        "properties": {
+          "yaml_content": {
+            "type": "string",
+            "title": "Yaml Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "yaml_content"
+        ],
+        "title": "PolicyValidateRequest"
+      },
+      "PolicyValidateResponse": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "guardrail_count": {
+            "type": "integer",
+            "title": "Guardrail Count",
+            "default": 0
+          },
+          "rollout_count": {
+            "type": "integer",
+            "title": "Rollout Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid"
+        ],
+        "title": "PolicyValidateResponse"
+      },
+      "PreflightCheckItem": {
+        "properties": {
+          "check": {
+            "type": "string",
+            "title": "Check"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "refuse"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check",
+          "passed",
+          "severity",
+          "message"
+        ],
+        "title": "PreflightCheckItem"
+      },
+      "PreflightRequest": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "variation": {
+            "type": "string",
+            "title": "Variation",
+            "default": "v2"
+          },
+          "target_percentage": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Target Percentage"
+          },
+          "guardrail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "target_percentage"
+        ],
+        "title": "PreflightRequest"
+      },
+      "PreflightResultOut": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "variation": {
+            "type": "string",
+            "title": "Variation"
+          },
+          "target_percentage": {
+            "type": "integer",
+            "title": "Target Percentage"
+          },
+          "can_proceed": {
+            "type": "boolean",
+            "title": "Can Proceed"
+          },
+          "advisory_note": {
+            "type": "string",
+            "title": "Advisory Note",
+            "default": "Advisory preflight only; FlagTrace cannot block direct edits inside Flagsmith."
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PreflightCheckItem"
+            },
+            "type": "array",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "env",
+          "variation",
+          "target_percentage",
+          "can_proceed",
+          "checks"
+        ],
+        "title": "PreflightResultOut"
+      },
+      "QuarantineItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "raw_headers": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Raw Headers"
+          },
+          "raw_body": {
+            "type": "string",
+            "title": "Raw Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "received_at",
+          "reason",
+          "raw_headers",
+          "raw_body"
+        ],
+        "title": "QuarantineItemOut"
+      },
+      "RecoveryActionOut": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/GuardrailRunOut"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalOut"
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecoveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "approval"
+        ],
+        "title": "RecoveryActionOut"
+      },
+      "RecoveryOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key"
+          },
+          "from_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Hash"
+          },
+          "to_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Hash"
+          },
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "config_verified": {
+            "type": "boolean",
+            "title": "Config Verified"
+          },
+          "health_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Verified"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "details_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details Json"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "idempotency_key",
+          "strategy",
+          "result",
+          "config_verified",
+          "policy_version",
+          "details_json",
+          "created_at"
+        ],
+        "title": "RecoveryOut"
+      },
+      "RolloutActionRequest": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor",
+            "default": "operator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "RolloutActionRequest"
+      },
+      "RolloutOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "variation": {
+            "type": "string",
+            "title": "Variation"
+          },
+          "stages_json": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Stages Json"
+          },
+          "hold_s": {
+            "type": "integer",
+            "title": "Hold S"
+          },
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "on_breach": {
+            "type": "string",
+            "title": "On Breach"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "stage_idx": {
+            "type": "integer",
+            "title": "Stage Idx"
+          },
+          "started_by": {
+            "type": "string",
+            "title": "Started By"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "next_advance_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Advance At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/RolloutStageOut"
+            },
+            "type": "array",
+            "title": "Stages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "flag",
+          "env",
+          "variation",
+          "stages_json",
+          "hold_s",
+          "gate",
+          "on_breach",
+          "state",
+          "stage_idx",
+          "started_by",
+          "policy_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RolloutOut"
+      },
+      "RolloutStageOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "stage_idx": {
+            "type": "integer",
+            "title": "Stage Idx"
+          },
+          "percentage": {
+            "type": "integer",
+            "title": "Percentage"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "preflight_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Preflight Json"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "stage_idx",
+          "percentage",
+          "state",
+          "preflight_json"
+        ],
+        "title": "RolloutStageOut"
+      },
+      "RolloutStartRequest": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "variation": {
+            "type": "string",
+            "title": "Variation",
+            "default": "v2"
+          },
+          "stages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stages"
+          },
+          "hold_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold S"
+          },
+          "gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate"
+          },
+          "started_by": {
+            "type": "string",
+            "title": "Started By",
+            "default": "operator"
+          },
+          "skip_warnings": {
+            "type": "boolean",
+            "title": "Skip Warnings",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag"
+        ],
+        "title": "RolloutStartRequest"
+      },
+      "SeriesPoint": {
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ts",
+          "value"
+        ],
+        "title": "SeriesPoint"
+      },
+      "SnapshotOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "state_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "State Json"
+          },
+          "state_hash": {
+            "type": "string",
+            "title": "State Hash"
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance"
+          },
+          "completeness": {
+            "type": "string",
+            "title": "Completeness"
+          },
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S"
+          },
+          "chain_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chain Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "env",
+          "flag",
+          "phase",
+          "state_json",
+          "state_hash",
+          "provenance",
+          "completeness",
+          "created_at"
+        ],
+        "title": "SnapshotOut"
+      },
+      "StateTransitionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "from_state": {
+            "type": "string",
+            "title": "From State"
+          },
+          "to_state": {
+            "type": "string",
+            "title": "To State"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "evidence_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Evidence Json"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "from_state",
+          "to_state",
+          "actor",
+          "policy_version",
+          "evidence_json",
+          "created_at"
+        ],
+        "title": "StateTransitionOut"
+      },
+      "SuspectOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "external_event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Event Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "p_worse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Worse"
+          },
+          "proximity": {
+            "type": "number",
+            "title": "Proximity"
+          },
+          "exposure": {
+            "type": "number",
+            "title": "Exposure"
+          },
+          "reading": {
+            "type": "string",
+            "title": "Reading"
+          },
+          "reasons_json": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons Json"
+          },
+          "alternatives_json": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Alternatives Json"
+          },
+          "causality_note": {
+            "type": "string",
+            "title": "Causality Note",
+            "default": "Causality not established; heuristic ranking only."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "label",
+          "kind",
+          "score",
+          "proximity",
+          "exposure",
+          "reading",
+          "reasons_json",
+          "alternatives_json"
+        ],
+        "title": "SuspectOut"
+      },
+      "TimelineMarker": {
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "flag_change",
+              "deploy",
+              "breach",
+              "revert",
+              "recovery",
+              "conflict"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ts",
+          "kind",
+          "label"
+        ],
+        "title": "TimelineMarker"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VariantSeries": {
+        "properties": {
+          "variant": {
+            "type": "string",
+            "title": "Variant"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant",
+          "points"
+        ],
+        "title": "VariantSeries"
+      },
+      "WebhookIngestResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate",
+              "quarantined"
+            ],
+            "title": "Status"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "quarantine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine Id"
+          },
+          "dedupe_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedupe Key"
+          },
+          "snapshot_completeness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Completeness"
+          },
+          "snapshot_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Provenance"
+          },
+          "run_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Run Ids"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "WebhookIngestResponse"
+      }
+    }
+  }
+}
