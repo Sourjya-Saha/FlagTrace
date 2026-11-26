@@ -64,17 +64,29 @@ class PrometheusConnector:
             return False
 
     def query_scalar(self, promql: str, at_time: datetime | None = None) -> InstantQueryResult:
-        """Execute an instant PromQL query and return scalar float or BLIND metadata."""
+        """Execute an instant PromQL query (retrying twice on transient timeouts) or return BLIND."""
         params: dict[str, Any] = {"query": promql}
         if at_time is not None:
             params["time"] = at_time.timestamp()
-        try:
-            with self._client() as client:
-                resp = client.get("/api/v1/query", params=params)
-                resp.raise_for_status()
-                payload = resp.json()
-        except (httpx.HTTPError, ValueError) as exc:
-            return InstantQueryResult(reachable=False, has_data=False, value=None, error=str(exc))
+        last_exc: Exception | None = None
+        payload: dict[str, Any] | None = None
+        for _attempt in range(3):  # initial attempt + 2 retries
+            try:
+                with self._client() as client:
+                    resp = client.get("/api/v1/query", params=params)
+                    resp.raise_for_status()
+                    payload = resp.json()
+                    last_exc = None
+                    break
+            except httpx.TimeoutException as exc:
+                last_exc = exc
+                continue
+            except (httpx.HTTPError, ValueError) as exc:
+                last_exc = exc
+                break
+
+        if last_exc is not None or payload is None:
+            return InstantQueryResult(reachable=False, has_data=False, value=None, error=str(last_exc))
 
         if payload.get("status") != "success":
             return InstantQueryResult(

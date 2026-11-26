@@ -1,0 +1,9 @@
+# FlagTrace CODEOWNERS (Core Engine: Srinjoy; Platform & Experience: Sourjya)
+# Replace @sourjya with Sourjya's exact GitHub handle once invited to the repo.
+
+/apps/api/              @srinjoy356
+/scripts/seed_demo.py   @srinjoy356
+/docs/openapi.json      @srinjoy356
+/flagtrace.yaml         @srinjoy356
+/docker-compose.yml     @srinjoy356
+/.env.example           @srinjoy356

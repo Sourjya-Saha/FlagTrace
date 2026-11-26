@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import httpx
+
 from flagtrace_api.connectors.prometheus import PrometheusConnector
 from flagtrace_api.db import get_session_factory
 from flagtrace_api.guardrails.state_machine import evaluate_run_step
@@ -188,3 +190,80 @@ def test_offline_simulator_runs_aa_and_fault():
     assert rep.aa.alarm_rate <= 0.05
     assert rep.fault_large.alarm_rate >= 0.9
     assert rep.low_traffic.alarms == 0
+
+
+def test_blueprint_suspect_table_exact_scores_and_p_worse_monotonicity():
+    # Exact Section 7.5 table reproduction: 84.5, 47.9, 12.1, 49.1
+    candidates = [
+        SuspectCandidate("new_checkout 0% to 50%", "flag", evidence=0.999, minutes_ago=2.0, exposure=0.50),
+        SuspectCandidate("promo_banner copy edit", "flag", evidence=0.41, minutes_ago=14.0, exposure=1.00),
+        SuspectCandidate("rate_limit_tier bump", "flag", evidence=0.12, minutes_ago=55.0, exposure=0.30),
+        SuspectCandidate("deploy 14:00", "deploy", evidence=0.18, minutes_ago=4.0, exposure=1.00),
+    ]
+    ranked, supported = rank_suspects(candidates)
+    assert supported is True
+    by_label = {r.label: r.score for r in ranked}
+    assert by_label["new_checkout 0% to 50%"] == 84.5
+    assert by_label["promo_banner copy edit"] == 47.9
+    assert by_label["rate_limit_tier bump"] == 12.1
+    assert by_label["deploy 14:00"] == 49.1
+
+    # Monotonicity property: P(worse) increases with variation error count
+    p1 = p_worse(14, 3600, 14, 3600)
+    p2 = p_worse(14, 3600, 20, 3600)
+    p3 = p_worse(14, 3600, 40, 3600)
+    assert p1 < p2 < p3
+
+
+def test_prometheus_connector_http_retries_empty_and_sanitization(test_settings):
+    import pytest
+    import respx
+
+    from flagtrace_api.connectors.prometheus import sanitize_label
+
+    with pytest.raises(ValueError):
+        sanitize_label('bad"; drop', "flag")
+
+    prom = PrometheusConnector(test_settings)
+
+    with respx.mock(base_url="http://prom.mock") as mock:
+        # 1. Timeout retries twice (3 attempts total) before marking BLIND/unreachable
+        timeout_route = mock.get("/api/v1/query").mock(side_effect=httpx.ReadTimeout("timeout"))
+        res_timeout = prom.query_scalar("up")
+        assert res_timeout.reachable is False
+        assert res_timeout.has_data is False
+        assert timeout_route.call_count == 3
+
+        # 2. Empty vector -> reachable=True, has_data=False (BLIND)
+        mock.get("/api/v1/query").mock(
+            return_value=httpx.Response(200, json={"status": "success", "data": {"result": []}})
+        )
+        res_empty = prom.query_scalar("up")
+        assert res_empty.reachable is True
+        assert res_empty.has_data is False
+
+        # 3. Valid Prometheus scalar & range responses
+        mock.get("/api/v1/query").mock(
+            return_value=httpx.Response(
+                200,
+                json={"status": "success", "data": {"result": [{"value": [1700000000, "245.2"]}]}},
+            )
+        )
+        res_ok = prom.query_scalar("up")
+        assert res_ok.reachable is True
+        assert res_ok.has_data is True
+        assert res_ok.value == 245.2
+
+        mock.get("/api/v1/query_range").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "status": "success",
+                    "data": {"result": [{"values": [[1700000000, "0.01"], [1700000015, "0.07"]]}]},
+                },
+            )
+        )
+        ok, pts = prom.query_range_series("rate(http_requests_total[1m])", minutes=10)
+        assert ok is True
+        assert len(pts) == 2
+        assert pts[1].value == 0.07
