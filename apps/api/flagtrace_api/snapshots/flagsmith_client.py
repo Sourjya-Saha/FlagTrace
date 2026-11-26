@@ -192,41 +192,31 @@ class FlagsmithClient:
         base_state.setdefault("_feature_obj", feat_obj)
         return base_state, segment_overrides
 
-    def write_feature_state(
-        self,
-        env_name_or_key: str,
-        flag_name: str,
-        canonical_state: dict[str, Any],
-        project_id: int | None = None,
-    ) -> dict[str, Any]:
-        """Apply a canonical feature state (enabled, value, multivariate weights) via Admin API."""
-        live_state, _ = self.get_feature_state(env_name_or_key, flag_name, project_id)
-        env_key = live_state.get("_env_api_key")
-        if not env_key:
-            env_obj = self.resolve_environment(env_name_or_key, project_id)
-            if not env_obj:
-                raise FlagsmithError(f"Environment '{env_name_or_key}' not found")
-            env_key = env_obj["api_key"]
+    @staticmethod
+    def _encode_nested_value(val: Any) -> dict[str, Any] | None:
+        if val is None:
+            return None
+        if isinstance(val, bool):
+            return {"type": "bool", "boolean_value": val}
+        if isinstance(val, int):
+            return {"type": "int", "integer_value": val}
+        return {"type": "unicode", "string_value": str(val)}
 
-        fs_id = live_state["id"]
-        feat_obj = live_state.get("_feature_obj") or {}
-
-        # Map variant string value -> option_id and existing mv_state_value id
+    @staticmethod
+    def _build_mv_payload(
+        state_obj: dict[str, Any],
+        target_variants: list[dict[str, Any]],
+        option_id_by_val: dict[str, int],
+    ) -> list[dict[str, Any]]:
         existing_mv_by_val: dict[str, dict[str, Any]] = {}
-        for mv in live_state.get("multivariate_feature_state_values", []):
+        for mv in state_obj.get("multivariate_feature_state_values", []):
             opt = mv.get("multivariate_feature_option")
             val = opt.get("value") or opt.get("string_value") if isinstance(opt, dict) else str(opt)
             if val is not None:
                 existing_mv_by_val[str(val)] = mv
 
-        option_id_by_val: dict[str, int] = {}
-        for opt in feat_obj.get("multivariate_options", []):
-            opt_val = opt.get("string_value") or opt.get("value")
-            if opt_val is not None and "id" in opt:
-                option_id_by_val[str(opt_val)] = int(opt["id"])
-
         mv_payload: list[dict[str, Any]] = []
-        for var in canonical_state.get("variants", []):
+        for var in target_variants:
             v_str = str(var["value"])
             pct = int(var["percentage_allocation"])
             existing = existing_mv_by_val.get(v_str)
@@ -245,6 +235,33 @@ class FlagsmithClient:
             if existing and "id" in existing:
                 entry["id"] = existing["id"]
             mv_payload.append(entry)
+        return mv_payload
+
+    def write_feature_state(
+        self,
+        env_name_or_key: str,
+        flag_name: str,
+        canonical_state: dict[str, Any],
+        project_id: int | None = None,
+    ) -> dict[str, Any]:
+        """Apply canonical state (base, multivariate weights, and segment overrides) via Admin API."""
+        live_state, live_overrides = self.get_feature_state(env_name_or_key, flag_name, project_id)
+        env_key = live_state.get("_env_api_key")
+        if not env_key:
+            env_obj = self.resolve_environment(env_name_or_key, project_id)
+            if not env_obj:
+                raise FlagsmithError(f"Environment '{env_name_or_key}' not found")
+            env_key = env_obj["api_key"]
+
+        fs_id = live_state["id"]
+        feat_obj = live_state.get("_feature_obj") or {}
+        option_id_by_val: dict[str, int] = {}
+        for opt in feat_obj.get("multivariate_options", []):
+            opt_val = opt.get("string_value") or opt.get("value")
+            if opt_val is not None and "id" in opt:
+                option_id_by_val[str(opt_val)] = int(opt["id"])
+
+        mv_payload = self._build_mv_payload(live_state, canonical_state.get("variants", []), option_id_by_val)
 
         payload: dict[str, Any] = {
             "enabled": bool(canonical_state.get("enabled", False)),
@@ -261,7 +278,46 @@ class FlagsmithClient:
                 json=payload,
             )
             resp.raise_for_status()
-            return resp.json()
+            base_result = resp.json()
+
+            # Restore matching segment overrides when present in canonical_state
+            live_ov_by_name: dict[str, dict[str, Any]] = {}
+            for ov in live_overrides:
+                fseg = ov.get("feature_segment")
+                if isinstance(fseg, dict) and isinstance(fseg.get("segment"), dict):
+                    seg_name = str(fseg["segment"].get("name") or "")
+                    if seg_name:
+                        live_ov_by_name[seg_name] = ov
+
+            for target_ov in canonical_state.get("segment_overrides", []):
+                seg_name = str(target_ov.get("segment_name") or "")
+                live_ov = live_ov_by_name.get(seg_name)
+                if not live_ov:
+                    continue
+                ov_mv = self._build_mv_payload(live_ov, target_ov.get("variants", []), option_id_by_val)
+                fseg_id = (
+                    live_ov["feature_segment"]["id"]
+                    if isinstance(live_ov.get("feature_segment"), dict)
+                    else live_ov.get("feature_segment")
+                )
+                ov_payload: dict[str, Any] = {
+                    "enabled": bool(target_ov.get("enabled", False)),
+                    "feature": live_ov["feature"],
+                    "environment": live_ov["environment"],
+                    "feature_segment": fseg_id,
+                }
+                encoded_val = self._encode_nested_value(target_ov.get("value"))
+                if encoded_val is not None:
+                    ov_payload["feature_state_value"] = encoded_val
+                if ov_mv:
+                    ov_payload["multivariate_feature_state_values"] = ov_mv
+                ov_resp = client.put(
+                    f"/api/v1/features/featurestates/{live_ov['id']}/",
+                    json=ov_payload,
+                )
+                ov_resp.raise_for_status()
+
+            return base_result
 
     def disable_feature(
         self,

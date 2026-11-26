@@ -230,6 +230,151 @@
         }
       }
     },
+    "/flags": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Flag Explorer",
+        "description": "Flag Explorer summary for all watched/observed (env, flag) pairs.",
+        "operationId": "list_flag_explorer_flags_get",
+        "parameters": [
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Env"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlagExplorerItemOut"
+                  },
+                  "title": "Response List Flag Explorer Flags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/series": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Get Flag Series",
+        "description": "Standalone per-variation chart data + timeline markers for any flag.",
+        "operationId": "get_flag_series_series_get",
+        "parameters": [
+          {
+            "name": "flag",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Flag"
+            }
+          },
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "production",
+              "title": "Env"
+            }
+          },
+          {
+            "name": "sli",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "error_rate",
+              "title": "Sli"
+            }
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 360,
+              "minimum": 5,
+              "default": 30,
+              "title": "Minutes"
+            }
+          },
+          {
+            "name": "variants",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "v1",
+                "v2"
+              ],
+              "title": "Variants"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetrySeriesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/incidents": {
       "get": {
         "tags": [
@@ -1127,6 +1272,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GuardrailsStatusOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/policy": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Get Policy Document",
+        "description": "Return the active flagtrace.yaml raw text and parsed representation.",
+        "operationId": "get_policy_document_policy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDocumentOut"
                 }
               }
             }
@@ -2132,6 +2299,99 @@
         ],
         "title": "FlagEventOut"
       },
+      "FlagExplorerItemOut": {
+        "properties": {
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "guardrail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "latest_event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagEventOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run Id"
+          },
+          "latest_run_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run State"
+          },
+          "active_rollout_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Rollout Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "env",
+          "flag"
+        ],
+        "title": "FlagExplorerItemOut"
+      },
       "GuardrailRunOut": {
         "properties": {
           "id": {
@@ -2164,6 +2424,11 @@
           "flag": {
             "type": "string",
             "title": "Flag"
+          },
+          "control": {
+            "type": "string",
+            "title": "Control",
+            "default": "v1"
           },
           "variant": {
             "type": "string",
@@ -2211,6 +2476,83 @@
               }
             ],
             "title": "Reason"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "event_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Action"
+          },
+          "source_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ts"
+          },
+          "change_summary": {
+            "type": "string",
+            "title": "Change Summary",
+            "default": ""
+          },
+          "restore_preview": {
+            "type": "string",
+            "title": "Restore Preview",
+            "default": ""
+          },
+          "evidence_summary": {
+            "type": "string",
+            "title": "Evidence Summary",
+            "default": ""
+          },
+          "attribution_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Coverage"
+          },
+          "approval_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Expires At"
+          },
+          "has_conflict": {
+            "type": "boolean",
+            "title": "Has Conflict",
+            "default": false
           },
           "started_at": {
             "type": "string",
@@ -2272,6 +2614,14 @@
             },
             "type": "array",
             "title": "Suspects"
+          },
+          "alternatives_summary": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Alternatives Summary"
           },
           "grafana_url": {
             "anyOf": [
@@ -2514,6 +2864,44 @@
             ],
             "title": "Grafana Url"
           },
+          "has_conflict": {
+            "type": "boolean",
+            "title": "Has Conflict",
+            "default": false
+          },
+          "latest_conflict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConflictDiffOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Expires At"
+          },
+          "attribution_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Coverage"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/GuardrailRunOut"
@@ -2717,6 +3105,67 @@
             ],
             "title": "Resolution"
           },
+          "guardrail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "has_conflict": {
+            "type": "boolean",
+            "title": "Has Conflict",
+            "default": false
+          },
+          "approval_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Expires At"
+          },
+          "attribution_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Coverage"
+          },
           "top_suspect": {
             "anyOf": [
               {
@@ -2747,6 +3196,30 @@
           "status"
         ],
         "title": "IncidentSummaryOut"
+      },
+      "PolicyDocumentOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "raw_yaml": {
+            "type": "string",
+            "title": "Raw Yaml"
+          },
+          "parsed": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parsed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "raw_yaml",
+          "parsed"
+        ],
+        "title": "PolicyDocumentOut"
       },
       "PolicyDryRunRequest": {
         "properties": {
@@ -3731,6 +4204,70 @@
           "alternatives_json"
         ],
         "title": "SuspectOut"
+      },
+      "TelemetrySeriesOut": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "sli": {
+            "type": "string",
+            "title": "Sli"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "telemetry_status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "BLIND"
+            ],
+            "title": "Telemetry Status"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/VariantSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineMarker"
+            },
+            "type": "array",
+            "title": "Markers"
+          },
+          "grafana_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grafana Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "env",
+          "sli",
+          "minutes",
+          "telemetry_status",
+          "series",
+          "markers"
+        ],
+        "title": "TelemetrySeriesOut"
       },
       "TimelineMarker": {
         "properties": {

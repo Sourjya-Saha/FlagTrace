@@ -26,6 +26,7 @@ from flagtrace_api.policy.schema import load_policy
 from flagtrace_api.routers.deps import (
     approval_to_out,
     assessment_to_out,
+    build_conflict_diff_for_run,
     build_grafana_explore_url,
     external_to_out,
     recovery_to_out,
@@ -54,6 +55,7 @@ def list_incidents(
     env: str | None = Query(default=None),
     status: str | None = Query(default=None),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> list[IncidentSummaryOut]:
     stmt = select(Incident)
     if env:
@@ -66,7 +68,8 @@ def list_incidents(
         top_s = db.execute(
             select(Suspect).where(Suspect.incident_id == inc.id).order_by(desc(Suspect.score)).limit(1)
         ).scalar_one_or_none()
-        run_cnt = db.execute(select(GuardrailRun).where(GuardrailRun.incident_id == inc.id)).scalars().all()
+        inc_runs = db.execute(select(GuardrailRun).where(GuardrailRun.incident_id == inc.id)).scalars().all()
+        first_run_out = run_to_out(db, inc_runs[0], settings) if inc_runs else None
         out.append(
             IncidentSummaryOut(
                 id=inc.id,
@@ -76,8 +79,22 @@ def list_incidents(
                 closed_at=inc.closed_at,
                 status=inc.status,
                 resolution=inc.resolution,
+                guardrail=first_run_out.guardrail if first_run_out else None,
+                flag=first_run_out.flag if first_run_out else None,
+                actor=first_run_out.actor if first_run_out else None,
+                has_conflict=any(
+                    db.execute(
+                        select(Recovery.id)
+                        .where(Recovery.run_id == r.id, Recovery.result == "CONFLICT")
+                        .limit(1)
+                    ).scalar_one_or_none()
+                    is not None
+                    for r in inc_runs
+                ),
+                approval_expires_at=first_run_out.approval_expires_at if first_run_out else None,
+                attribution_coverage=first_run_out.attribution_coverage if first_run_out else None,
                 top_suspect=suspect_to_out(top_s) if top_s else None,
-                run_count=len(run_cnt),
+                run_count=len(inc_runs),
             )
         )
     return out
@@ -171,6 +188,9 @@ def get_incident_detail(
         else None
     )
 
+    run_outs = [run_to_out(db, r, settings) for r in runs]
+    latest_conflict = build_conflict_diff_for_run(db, runs[0]) if runs else None
+
     return IncidentDetailOut(
         id=inc.id,
         env=inc.env,
@@ -181,7 +201,11 @@ def get_incident_detail(
         resolution=inc.resolution,
         summary=inc.summary,
         grafana_url=grafana_url,
-        runs=[run_to_out(db, r, settings) for r in runs],
+        has_conflict=latest_conflict is not None,
+        latest_conflict=latest_conflict,
+        approval_expires_at=run_outs[0].approval_expires_at if run_outs else None,
+        attribution_coverage=run_outs[0].attribution_coverage if run_outs else None,
+        runs=run_outs,
         suspects=[suspect_to_out(s) for s in suspects],
         assessments=[assessment_to_out(a) for a in assessments],
         approvals=[approval_to_out(a) for a in approvals],
@@ -320,6 +344,25 @@ def get_incident_series(
             markers.append(
                 TimelineMarker(ts=tr.created_at, kind="recovery", label="Recovery verified", actor=tr.actor)
             )
+
+    conflict_rows = (
+        db.execute(
+            select(Recovery)
+            .where(Recovery.run_id.in_(run_ids), Recovery.result == "CONFLICT")
+            .order_by(asc(Recovery.created_at))
+        )
+        .scalars()
+        .all()
+    )
+    for conf in conflict_rows:
+        markers.append(
+            TimelineMarker(
+                ts=conf.created_at,
+                kind="conflict",
+                label="Rollback blocked (hash conflict)",
+                actor="system:recovery",
+            )
+        )
 
     markers.sort(key=lambda m: m.ts if m.ts.tzinfo else m.ts.replace(tzinfo=UTC))
 

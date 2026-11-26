@@ -139,6 +139,7 @@ class GuardrailRunOut(BaseModel):
     guardrail: str
     env: str
     flag: str
+    control: str = "v1"
     variant: str
     state: str
     policy_version: int
@@ -147,6 +148,15 @@ class GuardrailRunOut(BaseModel):
     notified: bool
     notified_at: datetime | None = None
     reason: str | None = None
+    actor: str | None = None
+    event_action: str | None = None
+    source_ts: datetime | None = None
+    change_summary: str = ""
+    restore_preview: str = ""
+    evidence_summary: str = ""
+    attribution_coverage: float | None = None
+    approval_expires_at: datetime | None = None
+    has_conflict: bool = False
     started_at: datetime
     ended_at: datetime | None = None
     updated_at: datetime
@@ -155,6 +165,7 @@ class GuardrailRunOut(BaseModel):
     after_snapshot: SnapshotOut | None = None
     latest_assessments: list[AssessmentOut] = Field(default_factory=list)
     suspects: list[SuspectOut] = Field(default_factory=list)
+    alternatives_summary: list[dict[str, Any]] = Field(default_factory=list)
     grafana_url: str | None = None
     causality_note: str = "Causality not established"
 
@@ -167,6 +178,12 @@ class IncidentSummaryOut(BaseModel):
     closed_at: datetime | None = None
     status: str
     resolution: str | None = None
+    guardrail: str | None = None
+    flag: str | None = None
+    actor: str | None = None
+    has_conflict: bool = False
+    approval_expires_at: datetime | None = None
+    attribution_coverage: float | None = None
     top_suspect: SuspectOut | None = None
     run_count: int = 0
     causality_note: str = "Causality not established"
@@ -202,6 +219,22 @@ class RecoveryOut(BaseModel):
     created_at: datetime
 
 
+class ConflictDiffOut(BaseModel):
+    detail: str
+    expected_hash: str | None = None
+    current_hash: str | None = None
+    before_state: dict[str, Any] | None = None
+    after_state: dict[str, Any] | None = None
+    current_state: dict[str, Any] | None = None
+    options: list[str] = Field(
+        default_factory=lambda: [
+            "reconcile manually in Recovery Center",
+            "disable flag (needs approval)",
+            "escalate",
+        ]
+    )
+
+
 class IncidentDetailOut(BaseModel):
     id: int
     env: str
@@ -213,6 +246,10 @@ class IncidentDetailOut(BaseModel):
     summary: str | None = None
     causality_note: str = "Causality not established"
     grafana_url: str | None = None
+    has_conflict: bool = False
+    latest_conflict: ConflictDiffOut | None = None
+    approval_expires_at: datetime | None = None
+    attribution_coverage: float | None = None
     runs: list[GuardrailRunOut]
     suspects: list[SuspectOut]
     assessments: list[AssessmentOut]
@@ -252,6 +289,17 @@ class IncidentSeriesOut(BaseModel):
     grafana_url: str | None = None
 
 
+class TelemetrySeriesOut(BaseModel):
+    flag: str
+    env: str
+    sli: str
+    minutes: int
+    telemetry_status: Literal["OK", "BLIND"]
+    series: list[VariantSeries]
+    markers: list[TimelineMarker]
+    grafana_url: str | None = None
+
+
 class ApproveRequest(BaseModel):
     approver: str
     channel: str = "dashboard"
@@ -265,22 +313,6 @@ class DismissRequest(BaseModel):
     approver: str
     channel: str = "dashboard"
     reason: str = "Dismissed by operator"
-
-
-class ConflictDiffOut(BaseModel):
-    detail: str
-    expected_hash: str | None = None
-    current_hash: str | None = None
-    before_state: dict[str, Any] | None = None
-    after_state: dict[str, Any] | None = None
-    current_state: dict[str, Any] | None = None
-    options: list[str] = Field(
-        default_factory=lambda: [
-            "reconcile manually in Recovery Center",
-            "disable flag (needs approval)",
-            "escalate",
-        ]
-    )
 
 
 class RecoveryActionOut(BaseModel):
@@ -439,6 +471,24 @@ class AuditExportOut(BaseModel):
     incidents: list[IncidentSummaryOut]
     approvals: list[ApprovalOut]
     recoveries: list[RecoveryOut]
+
+
+class FlagExplorerItemOut(BaseModel):
+    env: str
+    flag: str
+    guardrail: str | None = None
+    mode: str | None = None
+    latest_event: FlagEventOut | None = None
+    latest_snapshot: SnapshotOut | None = None
+    latest_run_id: int | None = None
+    latest_run_state: str | None = None
+    active_rollout_id: int | None = None
+
+
+class PolicyDocumentOut(BaseModel):
+    version: int
+    raw_yaml: str
+    parsed: dict[str, Any]
 
 
 class HealthzOut(BaseModel):

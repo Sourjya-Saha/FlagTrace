@@ -25,7 +25,16 @@ flagtrace_attribution_total{flag, attributed="true|false"}
 - Operator mutating routes (`POST /external-events`, `POST /runs/{id}/notified`, `POST /runs/{id}/approve`, `POST /runs/{id}/dismiss`, `POST /rollouts*`) require `X-API-Key` matching `FLAGTRACE_API_KEY` (when set; default `dev-flagtrace-api-key`).
 - Webhook route `POST /hooks/flagsmith` verifies `X-Flagsmith-Signature` (HMAC-SHA256 hex digest using `FLAGSMITH_WEBHOOK_SECRET`).
 
-### 5. Prism Mocking for Parallel Frontend/Bot Work
+### 5. Key UI & Bot Endpoints (`docs/openapi.json`)
+- **Slack Bot (`apps/bot/`)**: poll `GET /runs?state=AWAITING_OK&notified=false` (includes `change_summary`, `restore_preview`, `evidence_summary`, `alternatives_summary`, `approval_expires_at`, `attribution_coverage`, `grafana_url`), ack with `POST /runs/{id}/notified`, and submit decisions via `POST /runs/{id}/approve` or `/dismiss`.
+- **Dashboard (`apps/ui/`)**:
+  - Incidents & Suspects: `GET /incidents`, `GET /incidents/{id}`, `GET /incidents/{id}/series`
+  - Timeline & Flag Explorer: `GET /events`, `GET /series`, `GET /flags`
+  - Recovery Center: `GET /incidents/{id}` exposes `latest_conflict` (`before_state`, `after_state`, `current_state`) and `POST /runs/{id}/approve` returns HTTP `409` with the 3-way diff on conflict
+  - Rollout Runner & Experiments: `GET/POST /rollouts`, `/pause`, `/resume`, `/abort`, `POST /preflight`, `GET /experiments`
+  - Policy & Export: `GET /policy`, `GET /guardrails`, `POST /policy/validate`, `POST /policy/dry-run`, `GET /export/postmortem/{id}`, `GET /export/audit`
+
+### 6. Prism Mocking for Parallel Frontend/Bot Work
 ```bash
 npx @stoplight/prism-cli mock docs/openapi.json -p 4010
 ```

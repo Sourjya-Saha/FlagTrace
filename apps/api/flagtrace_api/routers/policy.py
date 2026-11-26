@@ -12,6 +12,7 @@ from flagtrace_api.policy.schema import load_policy, parse_policy_yaml
 from flagtrace_api.schemas import (
     GuardrailsStatusOut,
     GuardrailStatusItem,
+    PolicyDocumentOut,
     PolicyDryRunRequest,
     PolicyDryRunResponse,
     PolicyValidateRequest,
@@ -52,6 +53,19 @@ def get_guardrails_status(
         policy_version=pol.version,
         approvers=pol.approvers,
         guardrails=items,
+    )
+
+
+@router.get("/policy", response_model=PolicyDocumentOut)
+def get_policy_document(settings: Settings = Depends(get_settings)) -> PolicyDocumentOut:
+    """Return the active flagtrace.yaml raw text and parsed representation."""
+    p = settings.resolved_policy_path()
+    raw_yaml = p.read_text(encoding="utf-8")
+    pol = load_policy(p)
+    return PolicyDocumentOut(
+        version=pol.version,
+        raw_yaml=raw_yaml,
+        parsed=pol.model_dump(mode="json"),
     )
 
 

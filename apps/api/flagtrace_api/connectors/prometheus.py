@@ -98,11 +98,15 @@ class PrometheusConnector:
             return InstantQueryResult(reachable=True, has_data=False, value=None)
 
     def render_query(self, template: str, flag: str, variant: str, window: str) -> str:
-        """Render templated PromQL after strict label sanitization."""
+        """Render templated PromQL after strict label sanitization without breaking PromQL braces."""
         safe_flag = sanitize_label(flag, "flag")
         safe_variant = sanitize_label(variant, "variant")
         safe_window = sanitize_window(window)
-        return template.format(flag=safe_flag, variant=safe_variant, window=safe_window)
+        return (
+            template.replace("{flag}", safe_flag)
+            .replace("{variant}", safe_variant)
+            .replace("{window}", safe_window)
+        )
 
     def fetch_error_counts(
         self,

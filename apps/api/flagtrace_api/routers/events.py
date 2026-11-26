@@ -1,14 +1,34 @@
-"""Unified timeline and external events (deploys) endpoints."""
+"""Unified timeline, external events, Flag Explorer, and standalone series endpoints."""
+
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import asc, desc, select
 from sqlalchemy.orm import Session
 
 from flagtrace_api.collector.service import create_external_event
+from flagtrace_api.config import Settings, get_settings
+from flagtrace_api.connectors.prometheus import PrometheusConnector, sanitize_label
 from flagtrace_api.db import get_db
-from flagtrace_api.models import ExternalEvent, FlagEvent
-from flagtrace_api.routers.deps import event_to_out, external_to_out, require_api_key
-from flagtrace_api.schemas import EventListResponse, ExternalEventCreate, ExternalEventOut
+from flagtrace_api.models import ExternalEvent, FlagEvent, GuardrailRun, Rollout, Snapshot
+from flagtrace_api.policy.schema import load_policy
+from flagtrace_api.routers.deps import (
+    build_grafana_explore_url,
+    event_to_out,
+    external_to_out,
+    require_api_key,
+    snapshot_to_out,
+)
+from flagtrace_api.schemas import (
+    EventListResponse,
+    ExternalEventCreate,
+    ExternalEventOut,
+    FlagExplorerItemOut,
+    SeriesPoint,
+    TelemetrySeriesOut,
+    TimelineMarker,
+    VariantSeries,
+)
 
 router = APIRouter(tags=["events"])
 
@@ -61,4 +81,174 @@ def list_events(
         events=[event_to_out(db, ev) for ev in events],
         external_events=[external_to_out(ex) for ex in ext_rows],
         next_after_id=next_cursor,
+    )
+
+
+@router.get("/flags", response_model=list[FlagExplorerItemOut])
+def list_flag_explorer(
+    env: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> list[FlagExplorerItemOut]:
+    """Flag Explorer summary for all watched/observed (env, flag) pairs."""
+    pol = load_policy(settings.resolved_policy_path())
+    stmt = select(FlagEvent)
+    if env:
+        stmt = stmt.where(FlagEvent.env == env)
+    all_events = db.execute(stmt.order_by(desc(FlagEvent.id))).scalars().all()
+
+    seen: set[tuple[str, str]] = set()
+    items: list[FlagExplorerItemOut] = []
+
+    for ev in all_events:
+        key = (ev.env, ev.flag)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        matched = pol.match_guardrails(ev.flag, ev.env)
+        gr = matched[0] if matched else None
+
+        latest_snap = db.execute(
+            select(Snapshot)
+            .where(Snapshot.env == ev.env, Snapshot.flag == ev.flag)
+            .order_by(desc(Snapshot.id))
+            .limit(1)
+        ).scalar_one_or_none()
+        latest_run = db.execute(
+            select(GuardrailRun)
+            .where(GuardrailRun.env == ev.env, GuardrailRun.flag == ev.flag)
+            .order_by(desc(GuardrailRun.id))
+            .limit(1)
+        ).scalar_one_or_none()
+        active_rollout = db.execute(
+            select(Rollout)
+            .where(
+                Rollout.env == ev.env,
+                Rollout.flag == ev.flag,
+                Rollout.state.in_(["RUNNING", "PAUSED", "BREACHED"]),
+            )
+            .order_by(desc(Rollout.id))
+            .limit(1)
+        ).scalar_one_or_none()
+
+        items.append(
+            FlagExplorerItemOut(
+                env=ev.env,
+                flag=ev.flag,
+                guardrail=gr.name if gr else None,
+                mode=gr.action.mode if gr else None,
+                latest_event=event_to_out(db, ev),
+                latest_snapshot=snapshot_to_out(latest_snap) if latest_snap else None,
+                latest_run_id=latest_run.id if latest_run else None,
+                latest_run_state=latest_run.state if latest_run else None,
+                active_rollout_id=active_rollout.id if active_rollout else None,
+            )
+        )
+
+    # Also include policy-watched concrete flags with no events yet
+    for g in pol.guardrails:
+        for e_name in g.environments:
+            if env and e_name != env:
+                continue
+            for f_pat in g.flags:
+                if "*" in f_pat or "?" in f_pat or (e_name, f_pat) in seen:
+                    continue
+                seen.add((e_name, f_pat))
+                items.append(
+                    FlagExplorerItemOut(
+                        env=e_name,
+                        flag=f_pat,
+                        guardrail=g.name,
+                        mode=g.action.mode,
+                    )
+                )
+
+    return items
+
+
+@router.get("/series", response_model=TelemetrySeriesOut)
+def get_flag_series(
+    flag: str = Query(...),
+    env: str = Query(default="production"),
+    sli: str = Query(default="error_rate"),
+    minutes: int = Query(default=30, ge=5, le=360),
+    variants: list[str] = Query(default=["v1", "v2"]),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TelemetrySeriesOut:
+    """Standalone per-variation chart data + timeline markers for any flag."""
+    prom = PrometheusConnector(settings)
+    safe_flag = sanitize_label(flag, "flag")
+
+    series_list: list[VariantSeries] = []
+    any_reachable = False
+    for var in variants:
+        safe_var = sanitize_label(var, "variant")
+        if sli == "p95_latency":
+            promql = f'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{{flag="{safe_flag}",variant="{safe_var}"}}[1m]))) * 1000'
+        else:
+            promql = (
+                f'sum(rate(http_requests_total{{status=~"5..",flag="{safe_flag}",variant="{safe_var}"}}[1m])) / '
+                f'clamp_min(sum(rate(http_requests_total{{flag="{safe_flag}",variant="{safe_var}"}}[1m])), 1)'
+            )
+        ok, pts = prom.query_range_series(promql, minutes=minutes, step="15s")
+        if ok and pts:
+            any_reachable = True
+        series_list.append(
+            VariantSeries(variant=var, points=[SeriesPoint(ts=p.ts, value=p.value) for p in pts])
+        )
+
+    now = datetime.now(UTC)
+    window_start = now - timedelta(minutes=minutes)
+    markers: list[TimelineMarker] = []
+
+    flag_events = (
+        db.execute(
+            select(FlagEvent)
+            .where(FlagEvent.env == env, FlagEvent.received_at >= window_start)
+            .order_by(asc(FlagEvent.received_at))
+        )
+        .scalars()
+        .all()
+    )
+    for ev in flag_events:
+        markers.append(
+            TimelineMarker(
+                ts=ev.source_ts or ev.received_at,
+                kind="flag_change",
+                label=f"{ev.flag} {ev.action}",
+                actor=ev.actor,
+            )
+        )
+
+    ext_events = (
+        db.execute(
+            select(ExternalEvent)
+            .where(ExternalEvent.env == env, ExternalEvent.ts >= window_start)
+            .order_by(asc(ExternalEvent.ts))
+        )
+        .scalars()
+        .all()
+    )
+    for ext in ext_events:
+        markers.append(
+            TimelineMarker(
+                ts=ext.ts,
+                kind="deploy",
+                label=f"{ext.kind}: {ext.service} {ext.ref}",
+                actor=ext.actor,
+            )
+        )
+
+    markers.sort(key=lambda m: m.ts if m.ts.tzinfo else m.ts.replace(tzinfo=UTC))
+    return TelemetrySeriesOut(
+        flag=flag,
+        env=env,
+        sli=sli,
+        minutes=minutes,
+        telemetry_status="OK" if any_reachable else "BLIND",
+        series=series_list,
+        markers=markers,
+        grafana_url=build_grafana_explore_url(settings.grafana_url, flag, None, window_start, now),
     )

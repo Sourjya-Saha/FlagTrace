@@ -103,3 +103,48 @@ def test_canonical_handles_integer_feature_segment_from_admin_api():
     assert len(canon["segment_overrides"]) == 1
     assert canon["segment_overrides"][0]["segment_name"] == "1"
     assert canon["segment_overrides"][0]["value"] == "v2"
+
+
+def test_ui_and_slack_convenience_fields_and_flag_explorer_policy_series(client, test_settings):
+    run_id = _drive_to_awaiting_ok(client, test_settings)
+
+    run = client.get(f"/runs/{run_id}").json()
+    assert run["control"] == "v1"
+    assert run["actor"] == "priya@example.com"
+    assert "0% -> 50%" in run["change_summary"]
+    assert "new_checkout v2 = 0%" in run["restore_preview"]
+    assert "P(v2 worse)" in run["evidence_summary"]
+    assert run["approval_expires_at"] is not None
+    assert run["attribution_coverage"] == 0.99
+
+    inc = client.get(f"/incidents/{run['incident_id']}").json()
+    assert inc["has_conflict"] is False
+    assert inc["approval_expires_at"] is not None
+
+    flags = client.get("/flags").json()
+    assert any(f["flag"] == "new_checkout" and f["latest_run_state"] == "AWAITING_OK" for f in flags)
+
+    pol = client.get("/policy").json()
+    assert pol["version"] == 3
+    assert "checkout-health" in pol["raw_yaml"]
+
+    series = client.get("/series?flag=new_checkout&env=production&minutes=30").json()
+    assert series["flag"] == "new_checkout"
+    assert len(series["markers"]) >= 1
+
+
+def test_promql_render_preserves_braces_from_policy(test_settings):
+    from flagtrace_api.connectors.prometheus import PrometheusConnector
+    from flagtrace_api.policy.schema import load_policy
+
+    pol = load_policy(test_settings.resolved_policy_path())
+    prom = PrometheusConnector(test_settings)
+    for sli in pol.guardrails[0].slis:
+        if sli.errors_query and sli.total_query:
+            eq = prom.render_query(sli.errors_query, "new_checkout", "v2", "5m")
+            tq = prom.render_query(sli.total_query, "new_checkout", "v2", "5m")
+            assert 'flag="new_checkout"' in eq and 'variant="v2"' in eq and "[5m]" in eq
+            assert 'route="/checkout"' in tq
+        if sli.latency_query:
+            lq = prom.render_query(sli.latency_query, "new_checkout", "v2", "5m")
+            assert 'flag="new_checkout"' in lq and 'variant="v2"' in lq

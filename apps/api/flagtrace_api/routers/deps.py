@@ -10,6 +10,7 @@ from fastapi import Depends, Header, HTTPException
 from sqlalchemy import asc, desc, select
 from sqlalchemy.orm import Session
 
+from flagtrace_api.approvals.service import compute_approval_expiry
 from flagtrace_api.config import Settings, get_settings
 from flagtrace_api.models import (
     Approval,
@@ -23,9 +24,11 @@ from flagtrace_api.models import (
     StateTransition,
     Suspect,
 )
+from flagtrace_api.policy.schema import load_policy
 from flagtrace_api.schemas import (
     ApprovalOut,
     AssessmentOut,
+    ConflictDiffOut,
     ExternalEventOut,
     FlagEventOut,
     GuardrailRunOut,
@@ -210,8 +213,47 @@ def transition_to_out(t: StateTransition) -> StateTransitionOut:
     )
 
 
+def _variant_pct(state_json: dict | None, variant: str) -> int | None:
+    if not state_json:
+        return None
+    for v in state_json.get("variants", []):
+        if str(v.get("value")) == variant:
+            return int(v.get("percentage_allocation", 0))
+    return None
+
+
+def build_conflict_diff_for_run(db: Session, run: GuardrailRun) -> ConflictDiffOut | None:
+    """Return latest 3-way conflict diff if a CONFLICT recovery record exists for this run."""
+    conflict_rec = (
+        db.execute(
+            select(Recovery)
+            .where(Recovery.run_id == run.id, Recovery.result == "CONFLICT")
+            .order_by(desc(Recovery.id))
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+    if conflict_rec is None:
+        return None
+    before_s, after_s = get_event_snapshots(db, run.event_id)
+    details = dict(conflict_rec.details_json or {})
+    return ConflictDiffOut(
+        detail=(
+            f"Rollback blocked: Flagsmith hash {(conflict_rec.from_hash or '')[:12]} differs from "
+            f"post-change snapshot {(details.get('expected_hash') or '')[:12]}"
+        ),
+        expected_hash=details.get("expected_hash") or (after_s.state_hash if after_s else None),
+        current_hash=details.get("current_hash") or conflict_rec.from_hash,
+        before_state=before_s.state_json if before_s else None,
+        after_state=after_s.state_json if after_s else None,
+        current_state=details.get("current_state"),
+    )
+
+
 def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None) -> GuardrailRunOut:
     cfg = settings or get_settings()
+    ev = db.get(FlagEvent, run.event_id)
     before_s, after_s = get_event_snapshots(db, run.event_id)
     exact_ok = bool(
         before_s is not None and before_s.completeness == "COMPLETE" and before_s.provenance != "unknown"
@@ -234,6 +276,74 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         )
         suspects = [suspect_to_out(s) for s in s_rows]
 
+    control_var = "v1"
+    approval_expires_at: datetime | None = None
+    try:
+        pol = load_policy(cfg.resolved_policy_path())
+        gr = pol.get_guardrail(run.guardrail)
+        if gr:
+            control_var = gr.control
+        if run.state in ("BREACHED", "AWAITING_OK"):
+            approval_expires_at = compute_approval_expiry(db, run, pol)
+    except Exception:
+        pass
+
+    actor = ev.actor if ev else None
+    event_action = ev.action if ev else None
+    source_ts = (ev.source_ts or ev.received_at) if ev else None
+
+    b_pct = _variant_pct(before_s.state_json if before_s else None, run.variant)
+    a_pct = _variant_pct(after_s.state_json if after_s else None, run.variant)
+    if b_pct is not None and a_pct is not None:
+        change_desc = f"{run.variant} {b_pct}% -> {a_pct}%"
+    else:
+        change_desc = event_action or "updated"
+    snap_tag = (
+        f"(snapshot {before_s.completeness}, provenance: {before_s.provenance})"
+        if before_s
+        else "(snapshot unknown)"
+    )
+    change_summary = f"{run.flag} ({run.env}) {change_desc} by {actor or 'unknown'} {snap_tag}"
+
+    if exact_ok and before_s is not None:
+        if b_pct is not None:
+            restore_preview = f"{run.flag} {run.variant} = {b_pct}% (exact snapshot restore)"
+        else:
+            restore_preview = (
+                f"{run.flag} enabled={before_s.state_json.get('enabled')} (exact snapshot restore)"
+            )
+    else:
+        restore_preview = "Exact restore unavailable (PARTIAL/unknown snapshot) — disable or escalate only"
+
+    primary_assess = next((a for a in latest_assess if a.p_worse is not None), None) or (
+        latest_assess[0] if latest_assess else None
+    )
+    evidence_summary = ""
+    attribution_coverage: float | None = None
+    if primary_assess is not None:
+        attribution_coverage = primary_assess.coverage
+        if primary_assess.value is not None and primary_assess.control_value is not None:
+            pw_str = (
+                f", P({run.variant} worse) {primary_assess.p_worse:.3f}"
+                if primary_assess.p_worse is not None
+                else ""
+            )
+            evidence_summary = (
+                f"{primary_assess.sli} {run.variant} {primary_assess.value:.1%} vs "
+                f"{control_var} {primary_assess.control_value:.1%}{pw_str}, "
+                f"n={primary_assess.n:,}, {run.consecutive_breaches} consecutive looks"
+            )
+        else:
+            evidence_summary = primary_assess.reason or primary_assess.verdict
+
+    has_conflict = (
+        db.execute(
+            select(Recovery.id).where(Recovery.run_id == run.id, Recovery.result == "CONFLICT").limit(1)
+        ).scalar_one_or_none()
+        is not None
+    )
+    alternatives_summary = list(suspects[0].alternatives_json) if suspects else []
+
     return GuardrailRunOut(
         id=run.id,
         event_id=run.event_id,
@@ -241,6 +351,7 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         guardrail=run.guardrail,
         env=run.env,
         flag=run.flag,
+        control=control_var,
         variant=run.variant,
         state=run.state,
         policy_version=run.policy_version,
@@ -249,6 +360,15 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         notified=run.notified,
         notified_at=run.notified_at,
         reason=run.reason,
+        actor=actor,
+        event_action=event_action,
+        source_ts=source_ts,
+        change_summary=change_summary,
+        restore_preview=restore_preview,
+        evidence_summary=evidence_summary,
+        attribution_coverage=attribution_coverage,
+        approval_expires_at=approval_expires_at,
+        has_conflict=has_conflict,
         started_at=run.started_at,
         ended_at=run.ended_at,
         updated_at=run.updated_at,
@@ -257,6 +377,7 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         after_snapshot=snapshot_to_out(after_s) if after_s else None,
         latest_assessments=[assessment_to_out(a) for a in latest_assess],
         suspects=suspects,
+        alternatives_summary=alternatives_summary,
         grafana_url=build_grafana_explore_url(
             cfg.grafana_url, run.flag, run.variant, run.started_at, run.ended_at
         ),
