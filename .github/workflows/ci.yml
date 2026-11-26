@@ -21,3 +21,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest -v
       - run: uv run python -m flagtrace_api.simulator.cli --aa 50 --fault 20
+      - name: Check docs/openapi.json freshness
+        run: |
+          uv run python -c "import json; from pathlib import Path; from flagtrace_api.main import create_app; spec = create_app(use_lifespan=False).openapi(); Path('/tmp/openapi_check.json').write_text(json.dumps(spec, indent=2) + '\n')"
+          diff -u ../../docs/openapi.json /tmp/openapi_check.json

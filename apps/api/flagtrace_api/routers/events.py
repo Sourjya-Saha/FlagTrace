@@ -10,6 +10,7 @@ from flagtrace_api.collector.service import create_external_event
 from flagtrace_api.config import Settings, get_settings
 from flagtrace_api.connectors.prometheus import PrometheusConnector, sanitize_label
 from flagtrace_api.db import get_db
+from flagtrace_api.export.experiments import build_experiment_lens
 from flagtrace_api.models import ExternalEvent, FlagEvent, GuardrailRun, Rollout, Snapshot
 from flagtrace_api.policy.schema import load_policy
 from flagtrace_api.routers.deps import (
@@ -17,13 +18,16 @@ from flagtrace_api.routers.deps import (
     event_to_out,
     external_to_out,
     require_api_key,
+    run_to_out,
     snapshot_to_out,
 )
 from flagtrace_api.schemas import (
     EventListResponse,
+    ExperimentLensOut,
     ExternalEventCreate,
     ExternalEventOut,
     FlagExplorerItemOut,
+    FlagHistoryOut,
     SeriesPoint,
     TelemetrySeriesOut,
     TimelineMarker,
@@ -165,6 +169,66 @@ def list_flag_explorer(
                 )
 
     return items
+
+
+@router.get("/flags/{flag}/history", response_model=FlagHistoryOut)
+def get_flag_history(
+    flag: str,
+    env: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> FlagHistoryOut:
+    """Return events, provenance snapshots, and guardrail runs for a specific flag."""
+    ev_stmt = select(FlagEvent).where(FlagEvent.flag == flag)
+    run_stmt = select(GuardrailRun).where(GuardrailRun.flag == flag)
+    if env:
+        ev_stmt = ev_stmt.where(FlagEvent.env == env)
+        run_stmt = run_stmt.where(GuardrailRun.env == env)
+    ev_rows = db.execute(ev_stmt.order_by(desc(FlagEvent.id)).limit(limit)).scalars().all()
+    run_rows = db.execute(run_stmt.order_by(desc(GuardrailRun.id)).limit(limit)).scalars().all()
+    return FlagHistoryOut(
+        flag=flag,
+        env=env,
+        events=[event_to_out(db, ev) for ev in ev_rows],
+        runs=[run_to_out(db, r, settings) for r in run_rows],
+    )
+
+
+@router.get("/flags/{flag}/reliability", response_model=ExperimentLensOut)
+def get_flag_reliability(
+    flag: str,
+    env: str = Query(default="production"),
+    minutes: int = Query(default=5, ge=1, le=360),
+    settings: Settings = Depends(get_settings),
+) -> ExperimentLensOut:
+    """Return per-variation reliability SLIs and optional conversion for a flag."""
+    pol = load_policy(settings.resolved_policy_path())
+    lenses = build_experiment_lens(policy=pol, settings=settings)
+    match = next((x for x in lenses if x.flag == flag and x.environment == env), None)
+    if match is not None:
+        return match
+    # Dynamically evaluate using matched guardrail even if flag wasn't listed in policy.experiments
+    from flagtrace_api.policy.schema import ExperimentPolicy
+
+    gr = pol.match_guardrails(flag, env)
+    gr_name = gr[0].name if gr else (pol.guardrails[0].name if pol.guardrails else "")
+    ctrl = gr[0].control if gr else "v1"
+    temp_pol = pol.model_copy(
+        update={
+            "experiments": [
+                ExperimentPolicy(
+                    flag=flag, environment=env, control=ctrl, treatments=["v2"], guardrail=gr_name
+                )
+            ]
+        }
+    )
+    dynamic = build_experiment_lens(policy=temp_pol, settings=settings)
+    if dynamic:
+        return dynamic[0]
+    from fastapi import HTTPException
+
+    raise HTTPException(status_code=404, detail=f"No guardrail configured for {env}/{flag}")
 
 
 @router.get("/series", response_model=TelemetrySeriesOut)

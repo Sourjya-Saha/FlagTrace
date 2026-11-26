@@ -34,6 +34,12 @@ from flagtrace_api.schemas import (
 router = APIRouter(tags=["runs"])
 
 
+_STATE_ALIASES = {
+    "AWAITING_APPROVAL": "AWAITING_OK",
+    "AWAITING_OK": "AWAITING_OK",
+}
+
+
 @router.get("/runs", response_model=list[GuardrailRunOut])
 def list_runs(
     state: str | None = Query(default=None),
@@ -42,10 +48,11 @@ def list_runs(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> list[GuardrailRunOut]:
-    """List guardrail runs (supports Slack bot polling via ?state=AWAITING_OK&notified=false)."""
+    """List guardrail runs (supports Slack bot polling via ?state=AWAITING_OK or awaiting_approval&notified=false)."""
     stmt = select(GuardrailRun)
     if state:
-        stmt = stmt.where(GuardrailRun.state == state)
+        norm_state = _STATE_ALIASES.get(state.strip().upper(), state.strip().upper())
+        stmt = stmt.where(GuardrailRun.state == norm_state)
     if notified is not None:
         stmt = stmt.where(GuardrailRun.notified == notified)
     rows = db.execute(stmt.order_by(desc(GuardrailRun.id)).limit(limit)).scalars().all()

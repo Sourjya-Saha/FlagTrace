@@ -21,17 +21,18 @@ flagtrace_attribution_total{flag, attributed="true|false"}
 - `completeness`: `COMPLETE` | `PARTIAL`
 - Exact restore (`strategy: "restore"`) is allowed **only** when `before_snapshot.completeness == "COMPLETE"` and `provenance != "unknown"`.
 
-### 4. API Authentication
-- Operator mutating routes (`POST /external-events`, `POST /runs/{id}/notified`, `POST /runs/{id}/approve`, `POST /runs/{id}/dismiss`, `POST /rollouts*`) require `X-API-Key` matching `FLAGTRACE_API_KEY` (when set; default `dev-flagtrace-api-key`).
+### 4. API Authentication & Seed Script
+- Operator mutating routes (`POST /external-events`, `POST /runs/{id}/notified`, `POST /runs/{id}/approve`, `POST /runs/{id}/dismiss`, `POST /rollouts*`) accept either `X-FlagTrace-Key` or `X-API-Key` matching `FLAGTRACE_API_KEY` (default `dev-flagtrace-api-key`).
 - Webhook route `POST /hooks/flagsmith` verifies `X-Flagsmith-Signature` (HMAC-SHA256 hex digest using `FLAGSMITH_WEBHOOK_SECRET`).
+- `make seed` runs `scripts/seed_demo.py` to populate every UI/Slack state (awaiting approval, healthy, inconclusive, conflict, resolved, escalated, paused rollout).
 
 ### 5. Key UI & Bot Endpoints (`docs/openapi.json`)
-- **Slack Bot (`apps/bot/`)**: poll `GET /runs?state=AWAITING_OK&notified=false` (includes `change_summary`, `restore_preview`, `evidence_summary`, `alternatives_summary`, `approval_expires_at`, `attribution_coverage`, `grafana_url`), ack with `POST /runs/{id}/notified`, and submit decisions via `POST /runs/{id}/approve` or `/dismiss`.
+- **Slack Bot (`apps/bot/`)**: poll `GET /runs?state=awaiting_approval&notified=false` (also accepts `AWAITING_OK`; includes `change_summary`, `restore_preview`, `evidence_summary`, `alternatives_summary`, `approval_expires_at`, `attribution_coverage`, `grafana_url`), ack with `POST /runs/{id}/notified`, and submit decisions via `POST /runs/{id}/approve` (`confirm_conflict` or `override_conflict`) or `/dismiss`.
 - **Dashboard (`apps/ui/`)**:
   - Incidents & Suspects: `GET /incidents`, `GET /incidents/{id}`, `GET /incidents/{id}/series`
-  - Timeline & Flag Explorer: `GET /events`, `GET /series`, `GET /flags`
+  - Timeline & Flag Explorer: `GET /events`, `GET /series`, `GET /flags`, `GET /flags/{flag}/history`
   - Recovery Center: `GET /incidents/{id}` exposes `latest_conflict` (`before_state`, `after_state`, `current_state`) and `POST /runs/{id}/approve` returns HTTP `409` with the 3-way diff on conflict
-  - Rollout Runner & Experiments: `GET/POST /rollouts`, `/pause`, `/resume`, `/abort`, `POST /preflight`, `GET /experiments`
+  - Rollout Runner & Experiments: `GET/POST /rollouts`, `/pause`, `/resume`, `/abort`, `POST /preflight` (accepts `to_percent` or `target_percentage`), `GET /experiments`, `GET /flags/{flag}/reliability`
   - Policy & Export: `GET /policy`, `GET /guardrails`, `POST /policy/validate`, `POST /policy/dry-run`, `GET /export/postmortem/{id}`, `GET /export/audit`
 
 ### 6. Prism Mocking for Parallel Frontend/Bot Work

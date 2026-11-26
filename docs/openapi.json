@@ -86,6 +86,22 @@
         "operationId": "post_external_event_external_events_post",
         "parameters": [
           {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
             "name": "X-API-Key",
             "in": "header",
             "required": false,
@@ -267,6 +283,142 @@
                     "$ref": "#/components/schemas/FlagExplorerItemOut"
                   },
                   "title": "Response List Flag Explorer Flags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/flags/{flag}/history": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Get Flag History",
+        "description": "Return events, provenance snapshots, and guardrail runs for a specific flag.",
+        "operationId": "get_flag_history_flags__flag__history_get",
+        "parameters": [
+          {
+            "name": "flag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Flag"
+            }
+          },
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Env"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagHistoryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/flags/{flag}/reliability": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Get Flag Reliability",
+        "description": "Return per-variation reliability SLIs and optional conversion for a flag.",
+        "operationId": "get_flag_reliability_flags__flag__reliability_get",
+        "parameters": [
+          {
+            "name": "flag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Flag"
+            }
+          },
+          {
+            "name": "env",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "production",
+              "title": "Env"
+            }
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 360,
+              "minimum": 1,
+              "default": 5,
+              "title": "Minutes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentLensOut"
                 }
               }
             }
@@ -557,7 +709,7 @@
           "runs"
         ],
         "summary": "List Runs",
-        "description": "List guardrail runs (supports Slack bot polling via ?state=AWAITING_OK&notified=false).",
+        "description": "List guardrail runs (supports Slack bot polling via ?state=AWAITING_OK or awaiting_approval&notified=false).",
         "operationId": "list_runs_runs_get",
         "parameters": [
           {
@@ -694,6 +846,22 @@
             }
           },
           {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
             "name": "X-API-Key",
             "in": "header",
             "required": false,
@@ -750,6 +918,22 @@
             "schema": {
               "type": "integer",
               "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
             }
           },
           {
@@ -829,6 +1013,22 @@
             "schema": {
               "type": "integer",
               "title": "Run Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
             }
           },
           {
@@ -957,6 +1157,22 @@
         "operationId": "create_rollout_rollouts_post",
         "parameters": [
           {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
             "name": "X-API-Key",
             "in": "header",
             "required": false,
@@ -1067,6 +1283,22 @@
             }
           },
           {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
             "name": "X-API-Key",
             "in": "header",
             "required": false,
@@ -1142,6 +1374,22 @@
             }
           },
           {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
             "name": "X-API-Key",
             "in": "header",
             "required": false,
@@ -1197,6 +1445,22 @@
             "schema": {
               "type": "integer",
               "title": "Rollout Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
             }
           },
           {
@@ -2391,6 +2655,45 @@
           "flag"
         ],
         "title": "FlagExplorerItemOut"
+      },
+      "FlagHistoryOut": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "env": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Env"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FlagEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailRunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "events"
+        ],
+        "title": "FlagHistoryOut"
       },
       "GuardrailRunOut": {
         "properties": {

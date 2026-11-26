@@ -177,6 +177,41 @@ class FlagTracePolicy(BaseModel):
     rollouts: list[RolloutPolicy] = Field(default_factory=list)
     experiments: list[ExperimentPolicy] = Field(default_factory=list)
 
+    @field_validator("experiments", mode="before")
+    @classmethod
+    def _coerce_string_experiments(cls, value: Any, info: Any) -> Any:
+        if not isinstance(value, list):
+            return value
+        guardrails_raw = info.data.get("guardrails") or []
+        out: list[Any] = []
+        for item in value:
+            if isinstance(item, str):
+                matched_gr = next(
+                    (
+                        g
+                        for g in guardrails_raw
+                        if isinstance(g, dict)
+                        and any(fnmatch.fnmatch(item, pat) for pat in g.get("flags", []))
+                    ),
+                    guardrails_raw[0] if guardrails_raw and isinstance(guardrails_raw[0], dict) else None,
+                )
+                out.append(
+                    {
+                        "flag": item,
+                        "environment": (matched_gr.get("environments") or ["production"])[0]
+                        if matched_gr
+                        else "production",
+                        "control": matched_gr.get("control", "v1") if matched_gr else "v1",
+                        "treatments": ["v2"],
+                        "guardrail": matched_gr.get("name", "checkout-health")
+                        if matched_gr
+                        else "checkout-health",
+                    }
+                )
+            else:
+                out.append(item)
+        return out
+
     @model_validator(mode="after")
     def _validate_references(self) -> FlagTracePolicy:
         guardrail_names = {g.name for g in self.guardrails}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class SnapshotOut(BaseModel):
@@ -301,11 +301,16 @@ class TelemetrySeriesOut(BaseModel):
 
 
 class ApproveRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     approver: str
     channel: str = "dashboard"
     strategy: Literal["restore", "disable", "escalate"] = "restore"
     idempotency_key: str | None = None
-    override_conflict: bool = False
+    override_conflict: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("override_conflict", "confirm_conflict"),
+    )
     reason: str | None = None
 
 
@@ -322,10 +327,16 @@ class RecoveryActionOut(BaseModel):
 
 
 class PreflightRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     flag: str
     env: str = "production"
     variation: str = "v2"
-    target_percentage: int = Field(ge=1, le=100)
+    target_percentage: int = Field(
+        ge=1,
+        le=100,
+        validation_alias=AliasChoices("target_percentage", "to_percent"),
+    )
     guardrail: str | None = None
 
 
@@ -483,6 +494,13 @@ class FlagExplorerItemOut(BaseModel):
     latest_run_id: int | None = None
     latest_run_state: str | None = None
     active_rollout_id: int | None = None
+
+
+class FlagHistoryOut(BaseModel):
+    flag: str
+    env: str | None = None
+    events: list[FlagEventOut]
+    runs: list[GuardrailRunOut] = Field(default_factory=list)
 
 
 class PolicyDocumentOut(BaseModel):

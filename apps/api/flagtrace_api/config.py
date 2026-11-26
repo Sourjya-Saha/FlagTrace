@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,12 +14,16 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     database_url: str = "postgresql+psycopg://flagtrace:flagtrace@localhost:5433/flagtrace"
 
     flagsmith_url: str = "http://localhost:8000"
-    flagsmith_admin_token: str = ""
+    flagsmith_admin_token: str = Field(
+        default="",
+        validation_alias=AliasChoices("FLAGSMITH_ADMIN_TOKEN", "FLAGSMITH_ADMIN_API_KEY"),
+    )
     flagsmith_webhook_secret: str = "dev-webhook-secret"
     flagsmith_project_id: int = 1
     flagsmith_audit_poll_seconds: int = 30

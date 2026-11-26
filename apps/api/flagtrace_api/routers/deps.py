@@ -43,15 +43,20 @@ from flagtrace_api.snapshots.service import get_event_snapshots
 
 
 def require_api_key(
+    x_flagtrace_key: str | None = Header(default=None, alias="X-FlagTrace-Key"),
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
     settings: Settings = Depends(get_settings),
 ) -> None:
-    """Enforce API key on operator write routes when FLAGTRACE_API_KEY is configured."""
+    """Enforce API key on operator write routes (accepts X-FlagTrace-Key or X-API-Key)."""
     expected = settings.flagtrace_api_key.strip()
     if not expected:
         return
-    if not x_api_key or not hmac.compare_digest(x_api_key.strip(), expected):
-        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header")
+    supplied = x_flagtrace_key or x_api_key
+    if not supplied or not hmac.compare_digest(supplied.strip(), expected):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing X-FlagTrace-Key / X-API-Key header",
+        )
 
 
 def build_grafana_explore_url(

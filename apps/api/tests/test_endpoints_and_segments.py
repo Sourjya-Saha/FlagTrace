@@ -148,3 +148,61 @@ def test_promql_render_preserves_braces_from_policy(test_settings):
         if sli.latency_query:
             lq = prom.render_query(sli.latency_query, "new_checkout", "v2", "5m")
             assert 'flag="new_checkout"' in lq and 'variant="v2"' in lq
+
+
+def test_team_build_plan_compat_aliases_history_reliability_and_seed(client, test_settings):
+    import sys
+    from pathlib import Path
+
+    from flagtrace_api.policy.schema import parse_policy_yaml
+
+    # 1. String experiments list in YAML parses cleanly
+    pol = parse_policy_yaml(
+        """
+version: 3
+approvers: ["arjun@example.com"]
+guardrails:
+  - name: checkout-health
+    flags: ["new_checkout"]
+    environments: ["production"]
+    control: "v1"
+    slis:
+      - name: error_rate
+        errors_query: 'err{flag="{flag}",variant="{variant}"}[{window}]'
+        total_query: 'tot{flag="{flag}",variant="{variant}"}[{window}]'
+experiments: ["new_checkout"]
+"""
+    )
+    assert pol.experiments[0].flag == "new_checkout"
+    assert pol.experiments[0].guardrail == "checkout-health"
+
+    # 2. seed_demo populates all states cleanly
+    scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    from seed_demo import seed_demo
+
+    seeded = seed_demo(clear_existing=True)
+    assert seeded["events"] >= 6
+    assert seeded["incidents"] >= 4
+    assert seeded["rollouts"] == 1
+
+    # 3. GET /runs?state=awaiting_approval&notified=false works with lowercase alias
+    runs = client.get("/runs?state=awaiting_approval&notified=false").json()
+    assert len(runs) >= 1
+
+    # 4. GET /flags/{flag}/history and /flags/{flag}/reliability
+    hist = client.get("/flags/new_checkout/history").json()
+    assert hist["flag"] == "new_checkout"
+    assert len(hist["events"]) >= 1
+
+    rel = client.get("/flags/new_checkout/reliability?minutes=5").json()
+    assert rel["flag"] == "new_checkout"
+
+    # 5. X-FlagTrace-Key and to_percent alias on /preflight
+    pre = client.post(
+        "/preflight",
+        json={"flag": "new_checkout", "env": "production", "to_percent": 20},
+        headers={"X-FlagTrace-Key": "test-api-key"},
+    )
+    assert pre.status_code == 200
+    assert "checks" in pre.json()
