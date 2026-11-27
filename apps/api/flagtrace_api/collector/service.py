@@ -19,6 +19,7 @@ from flagtrace_api.models import (
     FlagEvent,
     GuardrailRun,
     Quarantine,
+    Recovery,
     StateTransition,
 )
 from flagtrace_api.policy.schema import FlagTracePolicy, load_policy
@@ -231,61 +232,79 @@ def ingest_flagsmith_webhook(
         snapshot_max_age_s=pol.defaults.snapshot_max_age_s(),
     )
 
+    # Skip arming a new guardrail run if this webhook is the echo of FlagTrace's own recent restore
+    now = datetime.now(UTC)
+    recent_matching_recovery = (
+        db.execute(
+            select(Recovery.id)
+            .join(GuardrailRun, Recovery.run_id == GuardrailRun.id)
+            .where(
+                GuardrailRun.env == event.env,
+                GuardrailRun.flag == event.flag,
+                Recovery.to_hash == (after_snap.state_hash if after_snap else ""),
+                Recovery.created_at >= now - timedelta(seconds=120),
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        if after_snap is not None
+        else None
+    )
+
     # Arm matching guardrails -> WATCHING -> CHANGE_SEEN -> OBSERVING
     run_ids: list[int] = []
-    now = datetime.now(UTC)
-    for guardrail in pol.match_guardrails(event.flag, event.env):
-        params = pol.effective_params(guardrail)
-        variant = _infer_target_variant(
-            before_snap.state_json if before_snap else None,
-            after_snap.state_json if after_snap else None,
-            guardrail.control,
-        )
-        run = GuardrailRun(
-            event_id=event.id,
-            guardrail=guardrail.name,
-            env=event.env,
-            flag=event.flag,
-            variant=variant,
-            state="OBSERVING",
-            policy_version=pol.version,
-            looks=0,
-            consecutive_breaches=0,
-            next_check_at=now + timedelta(seconds=params["grace_s"]),
-            started_at=now,
-        )
-        db.add(run)
-        db.flush()
+    if recent_matching_recovery is None:
+        for guardrail in pol.match_guardrails(event.flag, event.env):
+            params = pol.effective_params(guardrail)
+            variant = _infer_target_variant(
+                before_snap.state_json if before_snap else None,
+                after_snap.state_json if after_snap else None,
+                guardrail.control,
+            )
+            run = GuardrailRun(
+                event_id=event.id,
+                guardrail=guardrail.name,
+                env=event.env,
+                flag=event.flag,
+                variant=variant,
+                state="OBSERVING",
+                policy_version=pol.version,
+                looks=0,
+                consecutive_breaches=0,
+                next_check_at=now + timedelta(seconds=params["grace_s"]),
+                started_at=now,
+            )
+            db.add(run)
+            db.flush()
 
-        # Persist explicit state transitions matching Figure 5
-        db.add_all(
-            [
-                StateTransition(
-                    run_id=run.id,
-                    from_state="WATCHING",
-                    to_state="CHANGE_SEEN",
-                    actor=f"system:{source}",
-                    policy_version=pol.version,
-                    reason=f"Event #{event.id} captured ({before_snap.provenance if before_snap else 'unknown'})",
-                    evidence_json={
-                        "event_id": event.id,
-                        "before_completeness": before_snap.completeness if before_snap else "PARTIAL",
-                        "before_hash": before_snap.state_hash if before_snap else None,
-                        "after_hash": after_snap.state_hash if after_snap else None,
-                    },
-                ),
-                StateTransition(
-                    run_id=run.id,
-                    from_state="CHANGE_SEEN",
-                    to_state="OBSERVING",
-                    actor=f"system:{source}",
-                    policy_version=pol.version,
-                    reason=f"Armed guardrail '{guardrail.name}' (grace={params['grace']}, mode={params['mode']})",
-                    evidence_json={"variant": variant, "grace_s": params["grace_s"]},
-                ),
-            ]
-        )
-        run_ids.append(run.id)
+            # Persist explicit state transitions matching Figure 5
+            db.add_all(
+                [
+                    StateTransition(
+                        run_id=run.id,
+                        from_state="WATCHING",
+                        to_state="CHANGE_SEEN",
+                        actor=f"system:{source}",
+                        policy_version=pol.version,
+                        reason=f"Event #{event.id} captured ({before_snap.provenance if before_snap else 'unknown'})",
+                        evidence_json={
+                            "event_id": event.id,
+                            "before_completeness": before_snap.completeness if before_snap else "PARTIAL",
+                            "before_hash": before_snap.state_hash if before_snap else None,
+                            "after_hash": after_snap.state_hash if after_snap else None,
+                        },
+                    ),
+                    StateTransition(
+                        run_id=run.id,
+                        from_state="CHANGE_SEEN",
+                        to_state="OBSERVING",
+                        actor=f"system:{source}",
+                        policy_version=pol.version,
+                        reason=f"Armed guardrail '{guardrail.name}' (grace={params['grace']}, mode={params['mode']})",
+                        evidence_json={"variant": variant, "grace_s": params["grace_s"]},
+                    ),
+                ]
+            )
+            run_ids.append(run.id)
 
     db.commit()
     WEBHOOKS_RECEIVED.labels(outcome="accepted").inc()

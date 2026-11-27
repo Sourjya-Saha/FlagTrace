@@ -1,7 +1,13 @@
-.PHONY: setup up down reset test lint api-dev eval openapi seed logs
+.PHONY: setup up down reset demo test lint api-dev eval openapi seed logs
 
 setup:
 	cd apps/api && uv sync --extra dev
+	cd sdk/python && uv sync --extra dev
+	cd apps/shopkart && uv sync --extra dev
+	cd apps/annotator && uv sync --extra dev
+	cd apps/bot && uv sync --extra dev
+	cd apps/scenarios/cli && uv sync --extra dev
+	cd apps/ui && pnpm install
 
 up:
 	docker compose up -d --build
@@ -13,14 +19,31 @@ reset:
 	docker compose down -v
 	docker compose up -d --build
 
+demo:
+	python scripts/bootstrap_flagsmith.py
+	docker compose up -d --build shopkart loadgen ui annotator bot grafana
+	cd apps/api && uv run python ../../scripts/seed_demo.py
+
 logs:
 	docker compose logs -f
 
 test:
 	cd apps/api && uv run pytest -v
+	cd sdk/python && uv run pytest -v
+	cd apps/shopkart && uv run pytest -v
+	cd apps/annotator && uv run pytest -v
+	cd apps/bot && uv run pytest -v
+	cd apps/scenarios/cli && uv run pytest -v
+	cd apps/ui && pnpm test
 
 lint:
 	cd apps/api && uv run ruff check .
+	cd sdk/python && uv run ruff check .
+	cd apps/shopkart && uv run ruff check .
+	cd apps/annotator && uv run ruff check .
+	cd apps/bot && uv run ruff check .
+	cd apps/scenarios/cli && uv run ruff check .
+	cd apps/ui && pnpm typecheck
 
 api-dev:
 	cd apps/api && uv run uvicorn flagtrace_api.main:app --reload --port 8080

@@ -1,0 +1,12 @@
+[project]
+name = "flagtrace-loadgen"
+version = "0.1.0"
+description = "Locust sticky-visitor traffic generator for ShopKart"
+requires-python = ">=3.12"
+dependencies = [
+    "locust>=2.31.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

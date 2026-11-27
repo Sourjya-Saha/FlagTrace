@@ -255,10 +255,11 @@ def _evaluate_guardrail_slis(
     policy: FlagTracePolicy,
     prom: PrometheusConnector,
     settings: Settings,
+    window_override: str | None = None,
 ) -> tuple[str, float | None, str]:
     """Run all SLIs for a single look and persist Assessment rows."""
     params = policy.effective_params(guardrail)
-    window = params["window"]
+    window = window_override or params["window"]
     min_samples = params["min_samples"]
     min_cov = params["min_attribution_coverage"]
 
@@ -626,8 +627,28 @@ def verify_recovery_step(
     if latest_rec is not None:
         latest_rec.config_verified = config_ok
 
-    overall, _, health_summary = _evaluate_guardrail_slis(db, run, guardrail, policy, prom, settings)
+    post_window = guardrail.action.verify_after or policy.effective_params(guardrail)["window"]
+    overall, _, health_summary = _evaluate_guardrail_slis(
+        db, run, guardrail, policy, prom, settings, window_override=post_window
+    )
     health_ok = overall == "OK"
+    if not health_ok and config_ok and overall in ("BLIND", "INCONCLUSIVE"):
+        # When a bad variation is reverted to 0% (or disabled), it stops receiving post-restore
+        # traffic; verify that control is serving traffic cleanly with no post-restore breach.
+        err_sli = next((s for s in guardrail.slis if not s.threshold_only), None)
+        if err_sli and err_sli.errors_query and err_sli.total_query:
+            r_a, d_a, ea, na, _ = prom.fetch_error_counts(
+                err_sli.errors_query, err_sli.total_query, run.flag, guardrail.control, post_window
+            )
+            r_b, d_b, eb, nb, _ = prom.fetch_error_counts(
+                err_sli.errors_query, err_sli.total_query, run.flag, run.variant, post_window
+            )
+            if r_a and d_a and na >= 10 and (ea / na) <= 0.02 and r_b and (not d_b or nb == 0):
+                health_ok = True
+                health_summary = (
+                    f"Control '{guardrail.control}' healthy ({ea}/{na}, {ea / na:.2%}) over {post_window}; "
+                    f"reverted variant '{run.variant}' receiving 0 traffic"
+                )
     if latest_rec is not None:
         latest_rec.health_verified = health_ok
 

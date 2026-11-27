@@ -25,3 +25,45 @@ jobs:
         run: |
           uv run python -c "import json; from pathlib import Path; from flagtrace_api.main import create_app; spec = create_app(use_lifespan=False).openapi(); Path('/tmp/openapi_check.json').write_text(json.dumps(spec, indent=2) + '\n')"
           diff -u ../../docs/openapi.json /tmp/openapi_check.json
+
+  platform-python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        pkg:
+          - sdk/python
+          - apps/shopkart
+          - apps/annotator
+          - apps/bot
+          - apps/scenarios/cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+      - name: Lint and test ${{ matrix.pkg }}
+        working-directory: ${{ matrix.pkg }}
+        run: |
+          uv sync --extra dev
+          uv run ruff check .
+          uv run pytest -v
+
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: apps/ui/package.json
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

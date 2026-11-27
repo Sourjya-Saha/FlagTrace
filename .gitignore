@@ -15,6 +15,7 @@ __pycache__/
 node_modules/
 .next/
 
-# Reference clones / OS
+# Reference clones / OS / Local PDFs
 .ref/
 .DS_Store
+*.pdf

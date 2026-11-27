@@ -16,6 +16,7 @@ approvers:
   - "arjun@example.com"
   - "meera@example.com"
   - "srinjoy356@gmail.com"
+  - "sourjya.saha76@gmail.com"
 
 guardrails:
   - name: checkout-health

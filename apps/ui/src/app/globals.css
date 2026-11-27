@@ -1,0 +1,173 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #02010a;
+  --surface: rgba(9, 7, 24, 0.54);
+  --ink: #ffffff;
+  --muted: #b8b2cc;
+  --hairline: rgba(145, 107, 191, 0.28);
+  --accent: #e879f9;
+  --accent-soft: rgba(232, 121, 249, 0.18);
+  --bar-dark: #3d2c8d;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.35;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: none;
+}
+
+strong,
+b {
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.font-serif {
+  font-family: var(--font-display), "Silkscreen", monospace;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.font-sans {
+  font-family: var(--font-ui), "VT323", monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.micro-label {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: 16px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.page-title {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: clamp(38px, 4.6vw, 56px);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-shadow: 0 3px 0 #07041a;
+}
+
+.page-title .accent-italic {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-style: normal;
+  color: var(--accent);
+  text-shadow: 0 0 6px rgba(232, 121, 249, 0.15), 0 3px 0 #07041a;
+}
+
+.section-heading {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-shadow: 0 2px 0 #07041a;
+}
+
+.section-heading .accent-italic {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-style: normal;
+  color: var(--accent);
+}
+
+.kpi-numeral {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: clamp(44px, 4.4vw, 60px);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-shadow: 0 3px 0 #050312;
+  display: block;
+}
+
+.kpi-numeral.accent {
+  color: var(--accent);
+  text-shadow: 0 0 16px rgba(232, 121, 249, 0.5), 0 3px 0 #050312;
+}
+
+.table-serif {
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+/* Retro Pixel Game HUD Panel */
+.pixel-panel {
+  background: var(--surface);
+  border: 2px solid rgba(145, 107, 191, 0.45);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.55),
+    0 8px 24px rgba(2, 1, 10, 0.6);
+  backdrop-filter: blur(5px);
+}
+
+.editorial-input {
+  background: rgba(5, 3, 18, 0.75);
+  border: 2px solid rgba(145, 107, 191, 0.45);
+  border-radius: 0;
+  color: var(--ink);
+  font-family: var(--font-ui), "VT323", monospace;
+  font-size: 18px;
+  padding: 6px 10px;
+  transition: border-color 0.15s ease;
+}
+
+.editorial-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.editorial-input::placeholder {
+  color: var(--muted);
+}
+
+.table-row-hover {
+  transition: background 0.15s ease;
+}
+
+.table-row-hover:hover {
+  background: rgba(145, 107, 191, 0.16);
+}
+
+/* Ultra-thin black scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #000000 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+}
