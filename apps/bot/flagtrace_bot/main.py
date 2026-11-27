@@ -30,7 +30,7 @@ async def _resolve_user_email(client: Any, user_id: str) -> str:
         if email:
             return str(email)
         return str(info.get("user", {}).get("name", user_id))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return user_id
 
 
@@ -59,7 +59,7 @@ async def _submit_decision(
         )
         try:
             body = resp.json()
-        except Exception:
+        except Exception:  # noqa: BLE001
             body = {"detail": resp.text}
         return resp.status_code, body
 
@@ -213,7 +213,7 @@ async def poll_and_notify(
                             headers=_api_headers(),
                             timeout=10.0,
                         )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("slack poll failed: %s", exc)
             await asyncio.sleep(interval)
 

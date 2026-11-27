@@ -19,7 +19,7 @@ logger = logging.getLogger("flagtrace.annotator")
 def _to_epoch_ms(ts_str: str | None) -> int:
     if not ts_str:
         return int(datetime.now().timestamp() * 1000)
-    dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+    dt = datetime.fromisoformat(ts_str)
     return int(dt.timestamp() * 1000)
 
 
@@ -31,8 +31,8 @@ def load_cursor(path: Path) -> dict[str, int]:
                 "after_id": int(data.get("after_id", 0)),
                 "last_ext_id": int(data.get("last_ext_id", 0)),
             }
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError) as exc:
+            logger.debug("cursor load failed, resetting: %s", exc)
     return {"after_id": 0, "last_ext_id": 0}
 
 
@@ -146,7 +146,7 @@ async def run_loop() -> None:
                 if updated != cursor:
                     cursor = updated
                     save_cursor(cursor_path, cursor)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("annotator poll cycle failed: %s", exc)
             await asyncio.sleep(interval)
 

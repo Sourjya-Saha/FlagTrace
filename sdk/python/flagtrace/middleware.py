@@ -92,7 +92,7 @@ class FlagTraceMiddleware:
 
                 attributed = "true" if flag != "none" else "false"
                 FLAGTRACE_ATTRIBUTION_TOTAL.labels(flag=flag, attributed=attributed).inc()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.debug("flagtrace middleware failed to record metrics: %s", exc)
             finally:
                 reset_current_flag_context(token)
@@ -106,7 +106,7 @@ class FlagTraceLogFilter(logging.Filter):
             flag, variant = get_current_flag_context()
             record.flag = flag
             record.variant = variant
-        except Exception:
+        except Exception:  # noqa: BLE001
             record.flag = "none"
             record.variant = "none"
         return True

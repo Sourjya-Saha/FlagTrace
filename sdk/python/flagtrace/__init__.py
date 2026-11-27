@@ -8,16 +8,16 @@ from flagtrace.middleware import (
     FlagTraceMiddleware,
 )
 from flagtrace.shim import (
-    InstrumentedFlagsmith,
     InstrumentedFlags,
+    InstrumentedFlagsmith,
     get_current_flag_context,
     instrument,
 )
 
 __all__ = [
     "FLAGTRACE_ATTRIBUTION_TOTAL",
-    "HTTP_REQUEST_DURATION_SECONDS",
     "HTTP_REQUESTS_TOTAL",
+    "HTTP_REQUEST_DURATION_SECONDS",
     "FlagTraceLogFilter",
     "FlagTraceMiddleware",
     "InstrumentedFlags",

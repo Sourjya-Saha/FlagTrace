@@ -12,9 +12,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from flagsmith import Flagsmith
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-
 from flagtrace import FlagTraceMiddleware, instrument
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 logger = logging.getLogger("shopkart")
 
@@ -52,7 +51,7 @@ def _build_flagsmith_client() -> Any:
             environment_refresh_interval_seconds=5,
         )
         return instrument(client, watch=["new_checkout", "checkout_*"])
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("Flagsmith client init failed (%s); using fallback client", exc)
         return instrument(_FallbackClient(), watch=["new_checkout", "checkout_*"])
 
@@ -93,7 +92,7 @@ async def home(request: Request, response: Response) -> dict[str, Any]:
     try:
         flags = fs.get_identity_flags(visitor_id)
         promo_enabled = bool(flags.is_feature_enabled("promo_banner"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug("flag evaluation fallback on home: %s", exc)
 
     banner = "Spring Sale: 20% off!" if promo_enabled else "Welcome to ShopKart"
@@ -110,7 +109,7 @@ async def checkout(request: Request, response: Response) -> dict[str, Any]:
     try:
         flags = fs.get_identity_flags(visitor_id)
         variant = str(flags.get_feature_value("new_checkout") or "v1")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("flagsmith evaluation failed, falling back to v1: %s", exc)
         variant = "v1"
 

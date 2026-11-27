@@ -5,7 +5,8 @@ from __future__ import annotations
 import contextvars
 import fnmatch
 import logging
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 logger = logging.getLogger("flagtrace.shim")
 
@@ -57,9 +58,9 @@ def _record_otel_span(flag: str, variant: str) -> None:
         if span is not None and span.is_recording():
             span.set_attribute("feature_flag.key", flag)
             span.set_attribute("feature_flag.variant", variant)
-    except Exception:
+    except Exception as exc:  # noqa: BLE001
         # Telemetry must never raise into user code
-        pass
+        logger.debug("flagtrace otel span skipped: %s", exc)
 
 
 def _record_flag_evaluation(
@@ -79,7 +80,7 @@ def _record_flag_evaluation(
             holder["flag"] = feature_name
             holder["variant"] = variant
             _record_otel_span(feature_name, variant)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.debug("flagtrace shim failed to record evaluation: %s", exc)
 
 
@@ -102,7 +103,7 @@ class InstrumentedFlags:
                 current_flag, _ = get_current_flag_context()
                 if current_flag == "none":
                     _record_flag_evaluation(feature_name, bool(enabled), self._watch_patterns)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.debug("flagtrace shim failed in is_feature_enabled: %s", exc)
         return enabled
 
