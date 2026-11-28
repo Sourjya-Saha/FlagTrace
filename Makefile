@@ -22,8 +22,8 @@ reset:
 	docker compose up -d --build
 
 demo:
-	python scripts/bootstrap_flagsmith.py
-	docker compose up -d --build checkout-backend checkout-frontend loadgen ui annotator bot agent grafana
+	cd apps/api && uv run python ../../scripts/bootstrap_flagsmith.py
+	docker compose up -d --build checkout-backend checkout-frontend loadgen ui annotator bot agent flagtrace-api grafana
 
 logs:
 	docker compose logs -f

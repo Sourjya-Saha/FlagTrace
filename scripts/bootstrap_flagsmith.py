@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -63,6 +64,17 @@ def _update_env_file(updates: dict[str, str]) -> None:
 
 
 def main() -> None:
+    # Wait up to 45s for Flagsmith migrations & server readiness after `make reset`
+    deadline = time.monotonic() + 45.0
+    while time.monotonic() < deadline:
+        try:
+            r = httpx.get(f"{FLAGSMITH_URL}/health", timeout=3.0)
+            if r.status_code < 500:
+                break
+        except httpx.HTTPError:
+            pass
+        time.sleep(2.0)
+
     with httpx.Client(timeout=20.0) as client:
         token = _get_or_create_token(client)
         headers = {"Authorization": f"Token {token}", "Content-Type": "application/json"}
