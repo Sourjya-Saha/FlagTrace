@@ -14,6 +14,7 @@ from flagtrace_api.models import (
     FlagEvent,
     GuardrailRun,
     Incident,
+    IncidentFixProposal,
     IncidentTriage,
     Recovery,
     Snapshot,
@@ -211,6 +212,16 @@ def render_incident_postmortem(db: Session, incident: Incident) -> str:
         lines.append(f"- Blast radius & red herrings: {triage.blast_radius}")
         lines.append(f"- Conflict & safety: {triage.conflict_status}")
         lines.append(f"- Recommended human action: {triage.recommendation}")
+        lines.append("")
+
+    fix = db.execute(
+        select(IncidentFixProposal).where(IncidentFixProposal.incident_id == incident.id)
+    ).scalar_one_or_none()
+    if fix is not None:
+        lines.append(f"## Sandbox Fix Proposal ({fix.model})")
+        lines.append(f"- Target file: `{fix.target_file}`")
+        lines.append(f"- Sandbox pytest verified: `{fix.verify_passed}`")
+        lines.append(f"- Approval status: `{fix.status}`" + (f" by `{fix.applied_by}`" if fix.applied_by else ""))
         lines.append("")
 
     lines.append("## Missing information")

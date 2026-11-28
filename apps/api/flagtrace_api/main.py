@@ -9,7 +9,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from flagtrace_api.db import Base, get_engine
 from flagtrace_api.guardrails.scheduler import scheduler_manager
-from flagtrace_api.routers import events, export, hooks, incidents, policy, rollouts, runs, system
+from flagtrace_api.routers import (
+    copilot,
+    events,
+    export,
+    hooks,
+    incidents,
+    policy,
+    rollouts,
+    runs,
+    system,
+)
 
 
 @asynccontextmanager
@@ -46,6 +56,7 @@ def create_app(use_lifespan: bool = True) -> FastAPI:
     app.include_router(hooks.router)
     app.include_router(events.router)
     app.include_router(incidents.router)
+    app.include_router(copilot.router)
     app.include_router(runs.router)
     app.include_router(rollouts.router)
     app.include_router(policy.router)

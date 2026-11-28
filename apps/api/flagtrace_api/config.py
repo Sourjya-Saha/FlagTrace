@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     flagtrace_rate_limit_seconds: int = 600  # 1 recovery per flag per 10 minutes
     flagtrace_bayesian_seed: int = 7
     flagtrace_bayesian_draws: int = 20_000
+    flagtrace_agent_url: str = "http://agent:8082"
 
     def resolved_policy_path(self) -> Path:
         """Resolve the policy YAML path from cwd or repo root."""

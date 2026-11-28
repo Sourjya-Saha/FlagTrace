@@ -99,6 +99,9 @@ class Incident(Base):
     triage: Mapped["IncidentTriage | None"] = relationship(
         back_populates="incident", uselist=False, cascade="all, delete-orphan"
     )
+    fix_proposal: Mapped["IncidentFixProposal | None"] = relationship(
+        back_populates="incident", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class GuardrailRun(Base):
@@ -339,3 +342,30 @@ class IncidentTriage(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     incident: Mapped[Incident] = relationship(back_populates="triage")
+
+
+class IncidentFixProposal(Base):
+    """Sandbox-verified AI code fix proposal gated by human approval (Track 02)."""
+
+    __tablename__ = "incident_fix_proposals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("guardrail_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    model: Mapped[str] = mapped_column(String(128), default="deterministic-fallback")
+    target_file: Mapped[str] = mapped_column(String(512))
+    patch_diff: Mapped[str] = mapped_column(Text)
+    repro_output: Mapped[str] = mapped_column(Text)
+    verify_output: Mapped[str] = mapped_column(Text)
+    verify_passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(32), default="PROPOSED")
+    applied_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    incident: Mapped[Incident] = relationship(back_populates="fix_proposal")

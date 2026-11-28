@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import asc, desc, select
 from sqlalchemy.orm import Session
 
+from flagtrace_api.approvals.service import check_approver_authorized
 from flagtrace_api.config import Settings, get_settings
 from flagtrace_api.connectors.prometheus import PrometheusConnector, sanitize_label
 from flagtrace_api.db import get_db
@@ -18,6 +19,7 @@ from flagtrace_api.models import (
     FlagEvent,
     GuardrailRun,
     Incident,
+    IncidentFixProposal,
     IncidentTriage,
     Recovery,
     StateTransition,
@@ -30,6 +32,7 @@ from flagtrace_api.routers.deps import (
     build_conflict_diff_for_run,
     build_grafana_explore_url,
     external_to_out,
+    fix_proposal_to_out,
     recovery_to_out,
     require_api_key,
     run_to_out,
@@ -39,6 +42,9 @@ from flagtrace_api.routers.deps import (
     triage_to_out,
 )
 from flagtrace_api.schemas import (
+    FixApproveRequest,
+    FixProposalCreate,
+    FixProposalOut,
     IncidentDetailOut,
     IncidentSeriesOut,
     IncidentSummaryOut,
@@ -198,6 +204,9 @@ def get_incident_detail(
     triage_row = db.execute(
         select(IncidentTriage).where(IncidentTriage.incident_id == inc.id)
     ).scalar_one_or_none()
+    fix_row = db.execute(
+        select(IncidentFixProposal).where(IncidentFixProposal.incident_id == inc.id)
+    ).scalar_one_or_none()
 
     return IncidentDetailOut(
         id=inc.id,
@@ -224,6 +233,7 @@ def get_incident_detail(
         current_snapshot=current_snap,
         external_events=[external_to_out(e) for e in ext_rows],
         triage=triage_to_out(triage_row) if triage_row else None,
+        fix_proposal=fix_proposal_to_out(fix_row) if fix_row else None,
     )
 
 
@@ -306,6 +316,103 @@ def mark_triage_notified(incident_id: int, db: Session = Depends(get_db)) -> Tri
     db.commit()
     db.refresh(row)
     return triage_to_out(row)
+
+
+@router.get("/incidents/{incident_id}/fix", response_model=FixProposalOut | None)
+def get_incident_fix(incident_id: int, db: Session = Depends(get_db)) -> FixProposalOut | None:
+    """Return latest sandbox-verified AI fix proposal for an incident, if any."""
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+    row = db.execute(
+        select(IncidentFixProposal).where(IncidentFixProposal.incident_id == incident_id)
+    ).scalar_one_or_none()
+    return fix_proposal_to_out(row) if row else None
+
+
+@router.post(
+    "/incidents/{incident_id}/fix",
+    response_model=FixProposalOut,
+    dependencies=[Depends(require_api_key)],
+)
+def upsert_incident_fix(
+    incident_id: int,
+    body: FixProposalCreate,
+    db: Session = Depends(get_db),
+) -> FixProposalOut:
+    """Store a sandbox-verified AI fix patch proposal (human approval required to apply)."""
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+
+    row = db.execute(
+        select(IncidentFixProposal).where(IncidentFixProposal.incident_id == incident_id)
+    ).scalar_one_or_none()
+    if row is None:
+        row = IncidentFixProposal(
+            incident_id=incident_id,
+            run_id=body.run_id,
+            model=body.model,
+            target_file=body.target_file,
+            patch_diff=body.patch_diff,
+            repro_output=body.repro_output,
+            verify_output=body.verify_output,
+            verify_passed=body.verify_passed,
+            status="PROPOSED",
+        )
+        db.add(row)
+    else:
+        row.run_id = body.run_id
+        row.model = body.model
+        row.target_file = body.target_file
+        row.patch_diff = body.patch_diff
+        row.repro_output = body.repro_output
+        row.verify_output = body.verify_output
+        row.verify_passed = body.verify_passed
+        if row.status == "DISMISSED":
+            row.status = "PROPOSED"
+
+    db.commit()
+    db.refresh(row)
+    return fix_proposal_to_out(row)
+
+
+@router.post(
+    "/incidents/{incident_id}/fix/approve",
+    response_model=FixProposalOut,
+    dependencies=[Depends(require_api_key)],
+)
+def approve_incident_fix(
+    incident_id: int,
+    body: FixApproveRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> FixProposalOut:
+    """Human-in-the-loop approval gate authorizing the sandbox-verified fix patch."""
+    pol = load_policy(settings.resolved_policy_path())
+    if not check_approver_authorized(pol, body.approver):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Approver '{body.approver}' is not on the FlagTrace allow-list",
+        )
+
+    row = db.execute(
+        select(IncidentFixProposal).where(IncidentFixProposal.incident_id == incident_id)
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Fix proposal for incident {incident_id} not found")
+    if not row.verify_passed:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot approve fix patch that failed sandbox verification",
+        )
+
+    row.status = "APPROVED_APPLIED"
+    row.applied_by = f"{body.approver} ({body.channel})"
+    row.applied_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(row)
+    return fix_proposal_to_out(row)
 
 
 @router.get("/incidents/{incident_id}/series", response_model=IncidentSeriesOut)

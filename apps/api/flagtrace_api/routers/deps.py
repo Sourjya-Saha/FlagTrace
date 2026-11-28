@@ -18,6 +18,7 @@ from flagtrace_api.models import (
     ExternalEvent,
     FlagEvent,
     GuardrailRun,
+    IncidentFixProposal,
     IncidentTriage,
     Recovery,
     Rollout,
@@ -31,6 +32,7 @@ from flagtrace_api.schemas import (
     AssessmentOut,
     ConflictDiffOut,
     ExternalEventOut,
+    FixProposalOut,
     FlagEventOut,
     GuardrailRunOut,
     RecoveryOut,
@@ -237,6 +239,25 @@ def triage_to_out(t: IncidentTriage) -> TriageBriefOut:
         slack_notified=t.slack_notified,
         created_at=t.created_at,
         updated_at=t.updated_at,
+    )
+
+
+def fix_proposal_to_out(fp: IncidentFixProposal) -> FixProposalOut:
+    return FixProposalOut(
+        id=fp.id,
+        incident_id=fp.incident_id,
+        run_id=fp.run_id,
+        model=fp.model,
+        target_file=fp.target_file,
+        patch_diff=fp.patch_diff,
+        repro_output=fp.repro_output,
+        verify_output=fp.verify_output,
+        verify_passed=fp.verify_passed,
+        status=fp.status,
+        applied_by=fp.applied_by,
+        applied_at=fp.applied_at,
+        created_at=fp.created_at,
+        updated_at=fp.updated_at,
     )
 
 

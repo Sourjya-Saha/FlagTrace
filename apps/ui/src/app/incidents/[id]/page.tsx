@@ -30,6 +30,7 @@ export default function IncidentDetailPage({ params }: { params: Promise<{ id: s
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [conflictOverrideNeeded, setConflictOverrideNeeded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [fixBusy, setFixBusy] = useState(false);
 
   if (error) {
     return (
@@ -101,6 +102,28 @@ export default function IncidentDetailPage({ params }: { params: Promise<{ id: s
     }
   }
 
+  async function handleApproveFix() {
+    if (!incident) return;
+    setFixBusy(true);
+    setActionMsg(null);
+    try {
+      await apiPost(`/incidents/${incident.id}/fix/approve`, {
+        approver,
+        channel: "dashboard",
+      });
+      setActionMsg(`Sandbox fix patch approved for incident #${incident.id} by ${approver}.`);
+      await mutate();
+    } catch (err) {
+      setActionMsg(
+        err instanceof ApiError
+          ? `Fix approval error ${err.status}: ${JSON.stringify(err.body)}`
+          : "Fix approval failed."
+      );
+    } finally {
+      setFixBusy(false);
+    }
+  }
+
   function handleDownloadPostmortem() {
     if (!incident) return;
     const md = toMarkdown(incident);
@@ -142,7 +165,14 @@ export default function IncidentDetailPage({ params }: { params: Promise<{ id: s
 
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
-          <TriagePanel triage={incident.triage} status={incident.status} />
+          <TriagePanel
+            triage={incident.triage}
+            fixProposal={incident.fix_proposal}
+            status={incident.status}
+            approver={approver}
+            onApproveFix={handleApproveFix}
+            fixBusy={fixBusy}
+          />
           <EvidencePanel
             assessments={incident.assessments}
             attributionCoverage={incident.attribution_coverage}

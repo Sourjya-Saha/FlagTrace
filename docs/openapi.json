@@ -847,6 +847,225 @@
         }
       }
     },
+    "/incidents/{incident_id}/fix": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Incident Fix",
+        "description": "Return latest sandbox-verified AI fix proposal for an incident, if any.",
+        "operationId": "get_incident_fix_incidents__incident_id__fix_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FixProposalOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Incident Fix Incidents  Incident Id  Fix Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Upsert Incident Fix",
+        "description": "Store a sandbox-verified AI fix patch proposal (human approval required to apply).",
+        "operationId": "upsert_incident_fix_incidents__incident_id__fix_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixProposalCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixProposalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/fix/approve": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Approve Incident Fix",
+        "description": "Human-in-the-loop approval gate authorizing the sandbox-verified fix patch.",
+        "operationId": "approve_incident_fix_incidents__incident_id__fix_approve_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixProposalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/incidents/{incident_id}/series": {
       "get": {
         "tags": [
@@ -895,6 +1114,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IncidentSeriesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent/prompt": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Ask Flagsmith Copilot",
+        "description": "Ask the Track 02 Copilot to explain flags or draft a human-gated Flagsmith plan.",
+        "operationId": "ask_flagsmith_copilot_agent_prompt_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotPromptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotPromptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent/execute": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Execute Flagsmith Copilot Plan",
+        "description": "Human approval gate executing a Copilot-proposed Flagsmith change or rollout.",
+        "operationId": "execute_flagsmith_copilot_plan_agent_execute_post",
+        "parameters": [
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotExecuteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotExecuteOut"
                 }
               }
             }
@@ -2403,6 +2740,175 @@
         ],
         "title": "ConflictDiffOut"
       },
+      "CopilotExecuteOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "EXECUTED",
+            "title": "Status"
+          },
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "action_type": {
+            "type": "string",
+            "title": "Action Type"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "approver",
+          "action_type",
+          "env",
+          "flag",
+          "detail"
+        ],
+        "title": "CopilotExecuteOut"
+      },
+      "CopilotExecuteRequest": {
+        "properties": {
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "toggle_flag",
+              "set_split",
+              "start_rollout"
+            ],
+            "title": "Action Type"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approver",
+          "action_type",
+          "flag"
+        ],
+        "title": "CopilotExecuteRequest"
+      },
+      "CopilotPromptOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "answer",
+              "proposal"
+            ],
+            "title": "Kind"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "answer_markdown": {
+            "type": "string",
+            "title": "Answer Markdown"
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "title": "Requires Approval",
+            "default": false
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "none",
+              "toggle_flag",
+              "set_split",
+              "start_rollout"
+            ],
+            "title": "Action Type",
+            "default": "none"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "model",
+          "summary",
+          "answer_markdown"
+        ],
+        "title": "CopilotPromptOut"
+      },
+      "CopilotPromptRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env",
+            "default": "production"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "CopilotPromptRequest"
+      },
       "DismissRequest": {
         "properties": {
           "approver": {
@@ -2695,6 +3201,172 @@
           "created_at"
         ],
         "title": "ExternalEventOut"
+      },
+      "FixApproveRequest": {
+        "properties": {
+          "approver": {
+            "type": "string",
+            "title": "Approver"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": "dashboard"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approver"
+        ],
+        "title": "FixApproveRequest"
+      },
+      "FixProposalCreate": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "deterministic-fallback"
+          },
+          "target_file": {
+            "type": "string",
+            "title": "Target File"
+          },
+          "patch_diff": {
+            "type": "string",
+            "title": "Patch Diff"
+          },
+          "repro_output": {
+            "type": "string",
+            "title": "Repro Output"
+          },
+          "verify_output": {
+            "type": "string",
+            "title": "Verify Output"
+          },
+          "verify_passed": {
+            "type": "boolean",
+            "title": "Verify Passed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_file",
+          "patch_diff",
+          "repro_output",
+          "verify_output"
+        ],
+        "title": "FixProposalCreate"
+      },
+      "FixProposalOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "target_file": {
+            "type": "string",
+            "title": "Target File"
+          },
+          "patch_diff": {
+            "type": "string",
+            "title": "Patch Diff"
+          },
+          "repro_output": {
+            "type": "string",
+            "title": "Repro Output"
+          },
+          "verify_output": {
+            "type": "string",
+            "title": "Verify Output"
+          },
+          "verify_passed": {
+            "type": "boolean",
+            "title": "Verify Passed"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "applied_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied By"
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "model",
+          "target_file",
+          "patch_diff",
+          "repro_output",
+          "verify_output",
+          "verify_passed",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FixProposalOut"
       },
       "FlagEventOut": {
         "properties": {
@@ -3509,6 +4181,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TriageBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixProposalOut"
               },
               {
                 "type": "null"

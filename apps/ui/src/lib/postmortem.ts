@@ -83,6 +83,22 @@ export function toMarkdown(incident: IncidentDetailOut): string {
     lines.push("");
   }
 
+  if (incident.fix_proposal) {
+    lines.push(
+      `## Sandbox Fix Proposal (${incident.fix_proposal.status}, verify_passed=${incident.fix_proposal.verify_passed})`
+    );
+    lines.push(`- Target file: \`${incident.fix_proposal.target_file}\``);
+    lines.push(`- Repro: ${incident.fix_proposal.repro_output}`);
+    lines.push(`- Verification: ${incident.fix_proposal.verify_output}`);
+    if (incident.fix_proposal.applied_by) {
+      lines.push(`- Approved by: ${incident.fix_proposal.applied_by}`);
+    }
+    lines.push("```diff");
+    lines.push(incident.fix_proposal.patch_diff);
+    lines.push("```");
+    lines.push("");
+  }
+
   lines.push("## Missing Information");
   const missing: string[] = [];
   if (!incident.before_snapshot || incident.before_snapshot.provenance === "unknown") {

@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { EvidencePanel } from "@/components/EvidencePanel";
+import { FlagsmithCopilot } from "@/components/FlagsmithCopilot";
 import { RecoveryDiff } from "@/components/RecoveryDiff";
 import { StateBadge } from "@/components/StateBadge";
 import { TriagePanel } from "@/components/TriagePanel";
@@ -223,5 +224,66 @@ describe("FlagTrace UI Components", () => {
     expect(screen.getByText(/READ-ONLY AGENT · 0 WRITE PERMS/i)).toBeInTheDocument();
     expect(screen.getByText(/promo_banner only runs on GET \//i)).toBeInTheDocument();
     expect(screen.getByText(/Approve revert of new_checkout/i)).toBeInTheDocument();
+  });
+
+  it("renders TriagePanel sandbox fix proposal and postmortem diff", () => {
+    const onApproveFix = vi.fn();
+    render(
+      <TriagePanel
+        status="OPEN"
+        approver="srinjoy356@gmail.com"
+        onApproveFix={onApproveFix}
+        fixProposal={{
+          id: 9,
+          incident_id: 42,
+          run_id: 77,
+          model: "nvidia/nemotron",
+          target_file: "apps/checkout-service/backend/checkout_backend/payment_processor.py",
+          patch_diff: "--- a/payment_processor.py\n+++ b/payment_processor.py\n@@ -74 +74 @@\n- return str(currency_info[\"symbol\"])\n+ return \"$\" if currency_info is None else str(currency_info.get(\"symbol\", \"$\"))",
+          repro_output: "guest v2 status=500 (TypeError)",
+          verify_output: "guest v2 status=200\npytest: 1 passed",
+          verify_passed: true,
+          status: "PROPOSED",
+          applied_by: null,
+          applied_at: null,
+          created_at: "2026-11-28T10:00:00Z",
+          updated_at: "2026-11-28T10:00:00Z",
+        }}
+      />
+    );
+    expect(screen.getByText(/AUTONOMOUS SANDBOX FIX PROPOSAL/i)).toBeInTheDocument();
+    expect(screen.getByText(/SANDBOX PYTEST PASSED/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Approve Fix Patch/i }));
+    expect(onApproveFix).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders FlagsmithCopilot and shows human approval gate for proposals", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          kind: "proposal",
+          model: "nvidia/nemotron",
+          summary: "Enable promo_banner in production",
+          answer_markdown: "Proposed enabling promo_banner in production.",
+          requires_approval: true,
+          action_type: "toggle_flag",
+          env: "production",
+          flag: "promo_banner",
+          params: { enabled: true },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(<FlagsmithCopilot />);
+    fireEvent.click(screen.getByRole("button", { name: "Enable promo_banner in production" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/REQUIRES HUMAN APPROVAL/i)).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: /Approve & Execute in Flagsmith/i })
+    ).toBeInTheDocument();
+    fetchMock.mockRestore();
   });
 });

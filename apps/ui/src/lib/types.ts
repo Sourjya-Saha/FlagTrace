@@ -234,6 +234,46 @@ export interface IncidentDetailOut {
   current_snapshot: Record<string, unknown> | null;
   external_events: ExternalEventOut[];
   triage?: TriageBriefOut | null;
+  fix_proposal?: FixProposalOut | null;
+}
+
+export interface FixProposalOut {
+  id: number;
+  incident_id: number;
+  run_id: number | null;
+  model: string;
+  target_file: string;
+  patch_diff: string;
+  repro_output: string;
+  verify_output: string;
+  verify_passed: boolean;
+  status: string;
+  applied_by: string | null;
+  applied_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CopilotPromptOut {
+  kind: "answer" | "proposal";
+  model: string;
+  summary: string;
+  answer_markdown: string;
+  requires_approval: boolean;
+  action_type: "none" | "toggle_flag" | "set_split" | "start_rollout";
+  env: string;
+  flag: string | null;
+  params: Record<string, unknown>;
+}
+
+export interface CopilotExecuteOut {
+  status: string;
+  approver: string;
+  action_type: string;
+  env: string;
+  flag: string;
+  detail: string;
+  result: Record<string, unknown>;
 }
 
 export interface IncidentSeriesOut {

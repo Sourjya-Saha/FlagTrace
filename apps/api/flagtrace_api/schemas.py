@@ -163,6 +163,73 @@ class TriageBriefOut(BaseModel):
     updated_at: datetime
 
 
+class FixProposalCreate(BaseModel):
+    run_id: int | None = None
+    model: str = "deterministic-fallback"
+    target_file: str
+    patch_diff: str
+    repro_output: str
+    verify_output: str
+    verify_passed: bool = False
+
+
+class FixProposalOut(BaseModel):
+    id: int
+    incident_id: int
+    run_id: int | None = None
+    model: str
+    target_file: str
+    patch_diff: str
+    repro_output: str
+    verify_output: str
+    verify_passed: bool
+    status: str
+    applied_by: str | None = None
+    applied_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class FixApproveRequest(BaseModel):
+    approver: str
+    channel: str = "dashboard"
+
+
+class CopilotPromptRequest(BaseModel):
+    prompt: str
+    env: str = "production"
+
+
+class CopilotPromptOut(BaseModel):
+    kind: Literal["answer", "proposal"]
+    model: str
+    summary: str
+    answer_markdown: str
+    requires_approval: bool = False
+    action_type: Literal["none", "toggle_flag", "set_split", "start_rollout"] = "none"
+    env: str = "production"
+    flag: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class CopilotExecuteRequest(BaseModel):
+    approver: str
+    action_type: Literal["toggle_flag", "set_split", "start_rollout"]
+    env: str = "production"
+    flag: str
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class CopilotExecuteOut(BaseModel):
+    status: Literal["EXECUTED"]
+    approver: str
+    action_type: str
+    env: str
+    flag: str
+    detail: str
+    result: dict[str, Any] = Field(default_factory=dict)
+
+
 class GuardrailRunOut(BaseModel):
     id: int
     event_id: int
@@ -293,6 +360,7 @@ class IncidentDetailOut(BaseModel):
     current_snapshot: dict[str, Any] | None = None
     external_events: list[ExternalEventOut] = Field(default_factory=list)
     triage: TriageBriefOut | None = None
+    fix_proposal: FixProposalOut | None = None
 
 
 class SeriesPoint(BaseModel):

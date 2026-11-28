@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { swrFetcher } from "@/lib/api";
 import type { GuardrailsStatusOut, IncidentSummaryOut } from "@/lib/types";
 import LiquidGlassButton from "@/components/LiquidGlassButton";
+import { FlagsmithCopilot } from "@/components/FlagsmithCopilot";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionHeading } from "@/components/SectionHeading";
 import { StateBadge } from "@/components/StateBadge";
@@ -78,6 +79,8 @@ export default function DashboardPage() {
           Failed to reach FlagTrace API. Ensure <code>flagtrace-api</code> is running.
         </div>
       ) : null}
+
+      <FlagsmithCopilot />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">

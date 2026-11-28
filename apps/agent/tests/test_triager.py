@@ -11,8 +11,10 @@ import respx
 
 from flagtrace_agent.code_analyzer import find_flag_references
 from flagtrace_agent.config import AgentConfig
+from flagtrace_agent.copilot import handle_copilot_prompt
 from flagtrace_agent.flagsmith_reader import ALLOW_FLAGSMITH_WRITES, FlagsmithReadOnlyClient
 from flagtrace_agent.main import process_pending_incidents
+from flagtrace_agent.sandbox_fixer import generate_and_verify_sandbox_fix
 from flagtrace_agent.triager import triage_incident
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -24,12 +26,14 @@ def _make_config(openai_api_key: str = "") -> AgentConfig:
         flagtrace_api_key="test-key",
         flagsmith_url="http://flagsmith:8000",
         flagsmith_token="fs-test-token",
+        flagsmith_server_key="ser.test",
         flagsmith_project_id=1,
         openai_api_key=openai_api_key,
         openai_model="gpt-4o-mini",
         openai_base_url="https://api.openai.com/v1",
         repo_root=REPO_ROOT,
         poll_interval_s=1.0,
+        agent_port=8082,
     )
 
 
@@ -179,9 +183,64 @@ async def test_process_pending_incidents_uses_openai_and_posts_triage() -> None:
 
         router.post("http://flagtrace-api:8080/incidents/12/triage").mock(side_effect=_capture_triage)
 
-        count = await process_pending_incidents(cfg)
+        count = await process_pending_incidents(cfg, enable_sandbox_fix=False)
 
     assert count == 1
     assert len(posted) == 1
     assert posted[0]["model"] == "gpt-4o-mini"
     assert "promo_banner" in posted[0]["blast_radius"]
+
+
+async def test_sandbox_fixer_reproduces_bug_patches_and_verifies_pytest() -> None:
+    cfg = _make_config(openai_api_key="")
+    fix = await generate_and_verify_sandbox_fix(
+        {"id": 99, "env": "production"},
+        {"id": 55, "flag": "new_checkout", "variant": "v2"},
+        cfg,
+    )
+    assert fix is not None
+    assert fix["verify_passed"] is True
+    assert "HTTP 500" in fix["repro_output"]
+    assert "TypeError" in fix["repro_output"]
+    assert "HTTP 200" in fix["verify_output"]
+    assert "passed" in fix["verify_output"]
+    assert "_resolve_currency_symbol_v2" in fix["patch_diff"]
+    assert "_resolve_currency_symbol_v1" in fix["patch_diff"]
+
+
+async def test_copilot_explains_flags_and_requires_approval_for_rollout() -> None:
+    cfg = _make_config(openai_api_key="")
+    with respx.mock(assert_all_called=False) as router:
+        router.get("http://flagsmith:8000/api/v1/projects/1/features/").respond(
+            200, json=[{"id": 1, "name": "promo_banner"}, {"id": 2, "name": "new_checkout"}]
+        )
+        router.get("http://flagsmith:8000/api/v1/environments/").respond(
+            200, json=[{"id": 1, "name": "production", "api_key": "env_prod"}]
+        )
+        router.get("http://flagsmith:8000/api/v1/environments/env_prod/featurestates/").respond(
+            200, json=[]
+        )
+        router.get("http://flagsmith:8000/api/v1/projects/1/audit/").respond(200, json=[])
+        router.get("http://flagsmith:8000/api/v1/identities/").respond(
+            200,
+            json={
+                "flags": [
+                    {"feature": {"name": "promo_banner"}, "enabled": False, "feature_state_value": None},
+                    {"feature": {"name": "new_checkout"}, "enabled": True, "feature_state_value": "v2"},
+                ]
+            },
+        )
+
+        ans = await handle_copilot_prompt("Which flags does guest-demo-1 see?", "production", cfg)
+        assert ans["kind"] == "answer"
+        assert ans["requires_approval"] is False
+        assert "new_checkout" in ans["answer_markdown"]
+
+        prop = await handle_copilot_prompt(
+            "Start guarded canary rollout on new_checkout at 5% and 20%", "production", cfg
+        )
+        assert prop["kind"] == "proposal"
+        assert prop["requires_approval"] is True
+        assert prop["action_type"] == "start_rollout"
+        assert prop["flag"] == "new_checkout"
+        assert prop["params"]["stages"] == [5, 20]
