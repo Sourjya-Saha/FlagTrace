@@ -18,6 +18,7 @@ from flagtrace_api.models import (
     FlagEvent,
     GuardrailRun,
     Incident,
+    IncidentTriage,
     Recovery,
     StateTransition,
     Suspect,
@@ -30,10 +31,12 @@ from flagtrace_api.routers.deps import (
     build_grafana_explore_url,
     external_to_out,
     recovery_to_out,
+    require_api_key,
     run_to_out,
     snapshot_to_out,
     suspect_to_out,
     transition_to_out,
+    triage_to_out,
 )
 from flagtrace_api.schemas import (
     IncidentDetailOut,
@@ -41,6 +44,8 @@ from flagtrace_api.schemas import (
     IncidentSummaryOut,
     SeriesPoint,
     TimelineMarker,
+    TriageBriefCreate,
+    TriageBriefOut,
     VariantSeries,
 )
 from flagtrace_api.snapshots.canonical import canonicalize_feature_state
@@ -190,6 +195,9 @@ def get_incident_detail(
 
     run_outs = [run_to_out(db, r, settings) for r in runs]
     latest_conflict = build_conflict_diff_for_run(db, runs[0]) if runs else None
+    triage_row = db.execute(
+        select(IncidentTriage).where(IncidentTriage.incident_id == inc.id)
+    ).scalar_one_or_none()
 
     return IncidentDetailOut(
         id=inc.id,
@@ -215,7 +223,89 @@ def get_incident_detail(
         after_snapshot=snapshot_to_out(after_snap) if after_snap else None,
         current_snapshot=current_snap,
         external_events=[external_to_out(e) for e in ext_rows],
+        triage=triage_to_out(triage_row) if triage_row else None,
     )
+
+
+@router.get("/incidents/{incident_id}/triage", response_model=TriageBriefOut | None)
+def get_incident_triage(incident_id: int, db: Session = Depends(get_db)) -> TriageBriefOut | None:
+    """Return latest AI-generated read-only triage brief for an incident, if any."""
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+    row = db.execute(
+        select(IncidentTriage).where(IncidentTriage.incident_id == incident_id)
+    ).scalar_one_or_none()
+    return triage_to_out(row) if row else None
+
+
+@router.post(
+    "/incidents/{incident_id}/triage",
+    response_model=TriageBriefOut,
+    dependencies=[Depends(require_api_key)],
+)
+def upsert_incident_triage(
+    incident_id: int,
+    body: TriageBriefCreate,
+    db: Session = Depends(get_db),
+) -> TriageBriefOut:
+    """Store or update the Track 02 read-only AI triage brief for an incident."""
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+
+    row = db.execute(
+        select(IncidentTriage).where(IncidentTriage.incident_id == incident_id)
+    ).scalar_one_or_none()
+    if row is None:
+        row = IncidentTriage(
+            incident_id=incident_id,
+            run_id=body.run_id,
+            model=body.model,
+            source_mode=body.source_mode,
+            code_path=body.code_path,
+            fault_mechanism=body.fault_mechanism,
+            blast_radius=body.blast_radius,
+            conflict_status=body.conflict_status,
+            recommendation=body.recommendation,
+            evidence_refs_json=list(body.evidence_refs),
+            red_herrings_json=list(body.red_herrings),
+            slack_notified=False,
+        )
+        db.add(row)
+    else:
+        row.run_id = body.run_id
+        row.model = body.model
+        row.source_mode = body.source_mode
+        row.code_path = body.code_path
+        row.fault_mechanism = body.fault_mechanism
+        row.blast_radius = body.blast_radius
+        row.conflict_status = body.conflict_status
+        row.recommendation = body.recommendation
+        row.evidence_refs_json = list(body.evidence_refs)
+        row.red_herrings_json = list(body.red_herrings)
+
+    db.commit()
+    db.refresh(row)
+    return triage_to_out(row)
+
+
+@router.post(
+    "/incidents/{incident_id}/triage/notified",
+    response_model=TriageBriefOut,
+    dependencies=[Depends(require_api_key)],
+)
+def mark_triage_notified(incident_id: int, db: Session = Depends(get_db)) -> TriageBriefOut:
+    """Acknowledge that Slack bot posted the AI triage brief to #incidents."""
+    row = db.execute(
+        select(IncidentTriage).where(IncidentTriage.incident_id == incident_id)
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Triage brief for incident {incident_id} not found")
+    row.slack_notified = True
+    db.commit()
+    db.refresh(row)
+    return triage_to_out(row)
 
 
 @router.get("/incidents/{incident_id}/series", response_model=IncidentSeriesOut)

@@ -116,6 +116,25 @@ export interface GuardrailRunOut {
   alternatives_summary: Array<Record<string, unknown>>;
   grafana_url: string | null;
   causality_note: string;
+  triage?: TriageBriefOut | null;
+}
+
+export interface TriageBriefOut {
+  id: number;
+  incident_id: number;
+  run_id: number | null;
+  model: string;
+  source_mode: string;
+  code_path: string;
+  fault_mechanism: string;
+  blast_radius: string;
+  conflict_status: string;
+  recommendation: string;
+  evidence_refs: string[];
+  red_herrings: Array<Record<string, unknown>>;
+  slack_notified: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface IncidentSummaryOut {
@@ -214,6 +233,7 @@ export interface IncidentDetailOut {
   after_snapshot: SnapshotOut | null;
   current_snapshot: Record<string, unknown> | null;
   external_events: ExternalEventOut[];
+  triage?: TriageBriefOut | null;
 }
 
 export interface IncidentSeriesOut {

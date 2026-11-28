@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { RecoveryDiff } from "@/components/RecoveryDiff";
 import { SectionHeading } from "@/components/SectionHeading";
 import { StateBadge } from "@/components/StateBadge";
+import { TriagePanel } from "@/components/TriagePanel";
 
 export default function IncidentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -141,6 +142,7 @@ export default function IncidentDetailPage({ params }: { params: Promise<{ id: s
 
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
+          <TriagePanel triage={incident.triage} status={incident.status} />
           <EvidencePanel
             assessments={incident.assessments}
             attributionCoverage={incident.attribution_coverage}

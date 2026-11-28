@@ -71,6 +71,18 @@ export function toMarkdown(incident: IncidentDetailOut): string {
   }
   lines.push("");
 
+  if (incident.triage) {
+    lines.push(
+      `## AI Triage Brief (${incident.triage.model}, ${incident.triage.source_mode}, read-only)`
+    );
+    lines.push(`- Code path: ${incident.triage.code_path}`);
+    lines.push(`- Fault mechanism: ${incident.triage.fault_mechanism}`);
+    lines.push(`- Blast radius & red herrings: ${incident.triage.blast_radius}`);
+    lines.push(`- Conflict & safety: ${incident.triage.conflict_status}`);
+    lines.push(`- Recommended human action: ${incident.triage.recommendation}`);
+    lines.push("");
+  }
+
   lines.push("## Missing Information");
   const missing: string[] = [];
   if (!incident.before_snapshot || incident.before_snapshot.provenance === "unknown") {

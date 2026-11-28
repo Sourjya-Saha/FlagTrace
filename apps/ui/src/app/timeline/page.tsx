@@ -13,7 +13,7 @@ export default function TimelinePage() {
   const { data, mutate } = useSWR<EventListResponse>("/events?limit=100", swrFetcher, {
     refreshInterval: 3000,
   });
-  const [service, setService] = useState("shopkart");
+  const [service, setService] = useState("checkout-service");
   const [ref, setRef] = useState("release-2026.11.27");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 

@@ -88,6 +88,25 @@ def build_approval_blocks(
         else ""
     )
 
+    triage = run.get("triage")
+    triage_sections: list[dict[str, Any]] = []
+    if isinstance(triage, dict):
+        triage_sections.append(
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": (
+                        f"*AI Triage Brief* (`{triage.get('model', 'gpt-4o-mini')}` · READ-ONLY)\n"
+                        f"• *Code Path:* {triage.get('code_path', '—')}\n"
+                        f"• *Fault Mechanism:* {triage.get('fault_mechanism', '—')}\n"
+                        f"• *Blast Radius / Red Herrings:* {triage.get('blast_radius', '—')}\n"
+                        f"• *Conflict & Safety:* {triage.get('conflict_status', '—')}"
+                    ),
+                },
+            }
+        )
+
     return [
         {
             "type": "header",
@@ -121,9 +140,65 @@ def build_approval_blocks(
                 ),
             },
         },
+        *triage_sections,
         {
             "type": "actions",
             "elements": action_buttons,
+        },
+    ]
+
+
+def build_triage_blocks(
+    incident_id: int,
+    triage: dict[str, Any],
+    ui_base_url: str = "http://localhost:3000",
+) -> list[dict[str, Any]]:
+    """Build a standalone Slack Block Kit 2 AM AI Triage Brief card (read-only)."""
+    incident_url = f"{ui_base_url.rstrip('/')}/incidents/{incident_id}"
+    model = triage.get("model", "gpt-4o-mini")
+    source_mode = triage.get("source_mode", "openai+flagsmith-api")
+    return [
+        {
+            "type": "header",
+            "text": {
+                "type": "plain_text",
+                "text": f"FlagTrace AI Triage Brief | Incident #{incident_id}",
+            },
+        },
+        {
+            "type": "context",
+            "elements": [
+                {
+                    "type": "mrkdwn",
+                    "text": (
+                        f"*READ-ONLY AGENT (0 Flagsmith write permissions)* · "
+                        f"`{model}` via `{source_mode}`"
+                    ),
+                }
+            ],
+        },
+        {
+            "type": "section",
+            "text": {
+                "type": "mrkdwn",
+                "text": (
+                    f"• *Code Path:* {triage.get('code_path', '—')}\n"
+                    f"• *Fault Mechanism:* {triage.get('fault_mechanism', '—')}\n"
+                    f"• *Blast Radius & Red Herrings:* {triage.get('blast_radius', '—')}\n"
+                    f"• *Conflict & Safety:* {triage.get('conflict_status', '—')}\n"
+                    f"• *Suggested Human Action:* {triage.get('recommendation', '—')}"
+                ),
+            },
+        },
+        {
+            "type": "actions",
+            "elements": [
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": "Review & Approve in UI"},
+                    "url": incident_url,
+                }
+            ],
         },
     ]
 

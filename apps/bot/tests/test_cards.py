@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flagtrace_bot.cards import build_approval_blocks, build_outcome_blocks
+from flagtrace_bot.cards import build_approval_blocks, build_outcome_blocks, build_triage_blocks
 
 
 def test_build_approval_blocks_complete_snapshot() -> None:
@@ -52,3 +52,20 @@ def test_build_outcome_blocks() -> None:
     blocks = build_outcome_blocks(77, "RECOVERY STARTED", "arjun@example.com")
     assert "RECOVERY STARTED" in blocks[0]["text"]["text"]
     assert "arjun@example.com" in blocks[0]["text"]["text"]
+
+
+def test_build_triage_blocks() -> None:
+    triage = {
+        "model": "gpt-4o-mini",
+        "source_mode": "openai+flagsmith-api",
+        "code_path": "apps/shopkart/shopkart/main.py:111 (checkout)",
+        "fault_mechanism": "v2 branch injects HTTP 500 timeout",
+        "blast_radius": "50% checkout traffic; promo_banner only affects GET /",
+        "conflict_status": "No conflict; COMPLETE snapshot",
+        "recommendation": "Approve exact restore of new_checkout v2 -> 0%",
+    }
+    blocks = build_triage_blocks(42, triage)
+    assert blocks[0]["type"] == "header"
+    assert "Incident #42" in blocks[0]["text"]["text"]
+    assert "READ-ONLY AGENT" in blocks[1]["elements"][0]["text"]
+    assert "promo_banner" in blocks[2]["text"]["text"]

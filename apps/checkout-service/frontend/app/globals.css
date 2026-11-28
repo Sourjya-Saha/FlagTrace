@@ -1,0 +1,379 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-Thin.ttf') format('truetype');
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-ExtraLight.ttf') format('truetype');
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-Light.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GCEpicPro';
+  src: url('/fonts/GCEpicProDemo-ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-epic {
+  font-family: 'GCEpicPro', system-ui, -apple-system, sans-serif;
+}
+
+.font-anton {
+  font-family: 'Anton', Impact, sans-serif;
+}
+
+:root {
+  --foreground-rgb: 255, 255, 255;
+  --background-rgb: 6, 10, 10;
+}
+
+html, body {
+  background-color: #060a0a;
+  color: #ffffff;
+}
+
+/* ========================================================================= */
+/* SUPER THIN ALL-BLACK SCROLLBAR */
+/* ========================================================================= */
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+
+/* ========================================================================= */
+/* DOTTED CIRCULAR MOVING LOOP (MARCHING ANTS) & SILK WAVE FLOW */
+/* ========================================================================= */
+
+@keyframes marchingDottedAnts {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -96;
+  }
+}
+
+@keyframes waveUndulateMotion {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.015);
+  }
+}
+
+@keyframes waveDriftSlow {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateX(10px) translateY(-6px) rotate(0.4deg);
+  }
+}
+
+.animate-dotted-border {
+  stroke-dasharray: 5 6;
+  animation: marchingDottedAnts 3.5s linear infinite;
+}
+
+.animate-silk-undulate {
+  animation: waveUndulateMotion 7s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-silk-drift {
+  animation: waveDriftSlow 11s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+/* ========================================================================= */
+/* HIGH-END SMOOTH PAGE LANDING & STAGGER TRANSITIONS */
+/* ========================================================================= */
+
+@keyframes pageSmoothLanding {
+  0% {
+    opacity: 1;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-landing {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-landing-stagger-1 {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+}
+
+.animate-landing-stagger-2 {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+}
+
+.animate-landing-stagger-3 {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+}
+
+.animate-landing-stagger-4 {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) 160ms forwards;
+}
+
+.animate-landing-stagger-5 {
+  animation: pageSmoothLanding 400ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
+}
+
+/* ========================================================================= */
+/* ULTRA-LUXURY SMOOTH ENTRANCE KEYFRAMES FOR POSTER LANDING */
+/* ========================================================================= */
+
+@keyframes entranceCenterTitle {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scale(0.9);
+    filter: blur(14px);
+  }
+  65% {
+    opacity: 0.95;
+    transform: translateY(-4px) scale(1.018);
+    filter: blur(1px);
+  }
+  85% {
+    transform: translateY(1.5px) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceEyebrow {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.96);
+    letter-spacing: 0.24em;
+    filter: blur(6px);
+  }
+  70% {
+    opacity: 0.95;
+    transform: translateY(2px) scale(1.015);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+    letter-spacing: 0.05em;
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceWaveLeft {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateX(-40px);
+    filter: blur(12px);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1) translateX(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceWaveRight {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateX(40px);
+    filter: blur(12px);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1) translateX(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceCornerTL {
+  0% {
+    opacity: 0;
+    transform: translate(-35px, -28px);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceCornerTR {
+  0% {
+    opacity: 0;
+    transform: translate(35px, -28px);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceCornerBL {
+  0% {
+    opacity: 0;
+    transform: translate(-35px, 28px);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entranceCornerBR {
+  0% {
+    opacity: 0;
+    transform: translate(35px, 28px);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes entrance404Canvas {
+  0% {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: blur(14px);
+  }
+  100% {
+    opacity: 0.95;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+.animate-entrance-bg {
+  animation: entrance404Canvas 2.2s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+}
+
+.animate-wave-left {
+  animation: entranceWaveLeft 2.2s cubic-bezier(0.19, 1, 0.22, 1) 0.1s backwards;
+}
+
+.animate-wave-right {
+  animation: entranceWaveRight 2.2s cubic-bezier(0.19, 1, 0.22, 1) 0.2s backwards;
+}
+
+.animate-entrance-hero {
+  animation: entranceCenterTitle 1.8s cubic-bezier(0.19, 1, 0.22, 1) 0.35s backwards;
+}
+
+.animate-entrance-eyebrow {
+  animation: entranceEyebrow 1.5s cubic-bezier(0.19, 1, 0.22, 1) 0.2s backwards;
+}
+
+.animate-entrance-tl {
+  animation: entranceCornerTL 1.6s cubic-bezier(0.19, 1, 0.22, 1) 0.4s backwards;
+}
+
+.animate-entrance-tr {
+  animation: entranceCornerTR 1.6s cubic-bezier(0.19, 1, 0.22, 1) 0.5s backwards;
+}
+
+.animate-entrance-bl {
+  animation: entranceCornerBL 1.6s cubic-bezier(0.19, 1, 0.22, 1) 0.6s backwards;
+}
+
+.animate-entrance-br {
+  animation: entranceCornerBR 1.6s cubic-bezier(0.19, 1, 0.22, 1) 0.7s backwards;
+}

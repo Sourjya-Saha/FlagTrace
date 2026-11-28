@@ -18,6 +18,7 @@ from flagtrace_api.models import (
     ExternalEvent,
     FlagEvent,
     GuardrailRun,
+    IncidentTriage,
     Recovery,
     Rollout,
     Snapshot,
@@ -38,6 +39,7 @@ from flagtrace_api.schemas import (
     SnapshotOut,
     StateTransitionOut,
     SuspectOut,
+    TriageBriefOut,
 )
 from flagtrace_api.snapshots.service import get_event_snapshots
 
@@ -218,6 +220,26 @@ def transition_to_out(t: StateTransition) -> StateTransitionOut:
     )
 
 
+def triage_to_out(t: IncidentTriage) -> TriageBriefOut:
+    return TriageBriefOut(
+        id=t.id,
+        incident_id=t.incident_id,
+        run_id=t.run_id,
+        model=t.model,
+        source_mode=t.source_mode,
+        code_path=t.code_path,
+        fault_mechanism=t.fault_mechanism,
+        blast_radius=t.blast_radius,
+        conflict_status=t.conflict_status,
+        recommendation=t.recommendation,
+        evidence_refs=list(t.evidence_refs_json or []),
+        red_herrings=list(t.red_herrings_json or []),
+        slack_notified=t.slack_notified,
+        created_at=t.created_at,
+        updated_at=t.updated_at,
+    )
+
+
 def _variant_pct(state_json: dict | None, variant: str) -> int | None:
     if not state_json:
         return None
@@ -348,6 +370,12 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         is not None
     )
     alternatives_summary = list(suspects[0].alternatives_json) if suspects else []
+    triage_row = (
+        db.execute(select(IncidentTriage).where(IncidentTriage.incident_id == run.incident_id))
+        .scalar_one_or_none()
+        if run.incident_id
+        else None
+    )
 
     return GuardrailRunOut(
         id=run.id,
@@ -386,6 +414,7 @@ def run_to_out(db: Session, run: GuardrailRun, settings: Settings | None = None)
         grafana_url=build_grafana_explore_url(
             cfg.grafana_url, run.flag, run.variant, run.started_at, run.ended_at
         ),
+        triage=triage_to_out(triage_row) if triage_row else None,
     )
 
 

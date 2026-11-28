@@ -132,6 +132,37 @@ class SuspectOut(BaseModel):
     causality_note: str = "Causality not established; heuristic ranking only."
 
 
+class TriageBriefCreate(BaseModel):
+    run_id: int | None = None
+    model: str = "gpt-4o-mini"
+    source_mode: str = "openai+flagsmith-api"
+    code_path: str
+    fault_mechanism: str
+    blast_radius: str
+    conflict_status: str
+    recommendation: str
+    evidence_refs: list[str] = Field(default_factory=list)
+    red_herrings: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class TriageBriefOut(BaseModel):
+    id: int
+    incident_id: int
+    run_id: int | None = None
+    model: str
+    source_mode: str
+    code_path: str
+    fault_mechanism: str
+    blast_radius: str
+    conflict_status: str
+    recommendation: str
+    evidence_refs: list[str] = Field(default_factory=list)
+    red_herrings: list[dict[str, Any]] = Field(default_factory=list)
+    slack_notified: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
 class GuardrailRunOut(BaseModel):
     id: int
     event_id: int
@@ -168,6 +199,7 @@ class GuardrailRunOut(BaseModel):
     alternatives_summary: list[dict[str, Any]] = Field(default_factory=list)
     grafana_url: str | None = None
     causality_note: str = "Causality not established"
+    triage: TriageBriefOut | None = None
 
 
 class IncidentSummaryOut(BaseModel):
@@ -260,6 +292,7 @@ class IncidentDetailOut(BaseModel):
     after_snapshot: SnapshotOut | None = None
     current_snapshot: dict[str, Any] | None = None
     external_events: list[ExternalEventOut] = Field(default_factory=list)
+    triage: TriageBriefOut | None = None
 
 
 class SeriesPoint(BaseModel):

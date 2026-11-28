@@ -32,9 +32,10 @@ jobs:
       matrix:
         pkg:
           - sdk/python
-          - apps/shopkart
+          - apps/checkout-service/backend
           - apps/annotator
           - apps/bot
+          - apps/agent
           - apps/scenarios/cli
     steps:
       - uses: actions/checkout@v4

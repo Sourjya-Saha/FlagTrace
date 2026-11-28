@@ -105,12 +105,15 @@ def main() -> None:
         # 3. Project
         projects = client.get(f"{FLAGSMITH_URL}/api/v1/projects/", headers=headers).json()
         proj_list = projects.get("results", projects) if isinstance(projects, dict) else projects
-        proj = next((p for p in proj_list if p.get("name") == "ShopKart"), None)
+        proj = next(
+            (p for p in proj_list if p.get("name") in ("Checkout Service", "ShopKart")),
+            None,
+        )
         if not proj:
             p_resp = client.post(
                 f"{FLAGSMITH_URL}/api/v1/projects/",
                 headers=headers,
-                json={"name": "ShopKart", "organisation": org_id},
+                json={"name": "Checkout Service", "organisation": org_id},
             )
             p_resp.raise_for_status()
             proj = p_resp.json()
@@ -149,7 +152,7 @@ def main() -> None:
             created_sk = client.post(
                 f"{FLAGSMITH_URL}/api/v1/environments/{env_api_key}/api-keys/",
                 headers=headers,
-                json={"name": "shopkart-server-key"},
+                json={"name": "checkout-service-server-key"},
             )
             if created_sk.status_code in (200, 201) and created_sk.text.strip():
                 server_key = created_sk.json().get("key", env_api_key)

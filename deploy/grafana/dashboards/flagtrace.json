@@ -1,7 +1,7 @@
 {
-  "uid": "flagtrace-shopkart",
-  "title": "FlagTrace — ShopKart Reliability",
-  "tags": ["flagtrace", "shopkart"],
+  "uid": "flagtrace-checkout-service",
+  "title": "FlagTrace — Checkout Service Reliability",
+  "tags": ["flagtrace", "checkout-service"],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,

@@ -638,6 +638,215 @@
         }
       }
     },
+    "/incidents/{incident_id}/triage": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Incident Triage",
+        "description": "Return latest AI-generated read-only triage brief for an incident, if any.",
+        "operationId": "get_incident_triage_incidents__incident_id__triage_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TriageBriefOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Incident Triage Incidents  Incident Id  Triage Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Upsert Incident Triage",
+        "description": "Store or update the Track 02 read-only AI triage brief for an incident.",
+        "operationId": "upsert_incident_triage_incidents__incident_id__triage_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageBriefCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageBriefOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/triage/notified": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Mark Triage Notified",
+        "description": "Acknowledge that Slack bot posted the AI triage brief to #incidents.",
+        "operationId": "mark_triage_notified_incidents__incident_id__triage_notified_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "X-FlagTrace-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Flagtrace-Key"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageBriefOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/incidents/{incident_id}/series": {
       "get": {
         "tags": [
@@ -2941,6 +3150,16 @@
             "type": "string",
             "title": "Causality Note",
             "default": "Causality not established"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3285,6 +3504,16 @@
             },
             "type": "array",
             "title": "External Events"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4614,6 +4843,171 @@
           "label"
         ],
         "title": "TimelineMarker"
+      },
+      "TriageBriefCreate": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "gpt-4o-mini"
+          },
+          "source_mode": {
+            "type": "string",
+            "title": "Source Mode",
+            "default": "openai+flagsmith-api"
+          },
+          "code_path": {
+            "type": "string",
+            "title": "Code Path"
+          },
+          "fault_mechanism": {
+            "type": "string",
+            "title": "Fault Mechanism"
+          },
+          "blast_radius": {
+            "type": "string",
+            "title": "Blast Radius"
+          },
+          "conflict_status": {
+            "type": "string",
+            "title": "Conflict Status"
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "red_herrings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Red Herrings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code_path",
+          "fault_mechanism",
+          "blast_radius",
+          "conflict_status",
+          "recommendation"
+        ],
+        "title": "TriageBriefCreate"
+      },
+      "TriageBriefOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "source_mode": {
+            "type": "string",
+            "title": "Source Mode"
+          },
+          "code_path": {
+            "type": "string",
+            "title": "Code Path"
+          },
+          "fault_mechanism": {
+            "type": "string",
+            "title": "Fault Mechanism"
+          },
+          "blast_radius": {
+            "type": "string",
+            "title": "Blast Radius"
+          },
+          "conflict_status": {
+            "type": "string",
+            "title": "Conflict Status"
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          },
+          "red_herrings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Red Herrings"
+          },
+          "slack_notified": {
+            "type": "boolean",
+            "title": "Slack Notified",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "model",
+          "source_mode",
+          "code_path",
+          "fault_mechanism",
+          "blast_radius",
+          "conflict_status",
+          "recommendation",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TriageBriefOut"
       },
       "ValidationError": {
         "properties": {

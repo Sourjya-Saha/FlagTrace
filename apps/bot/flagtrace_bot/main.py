@@ -11,7 +11,7 @@ import httpx
 from slack_bolt.adapter.socket_mode.async_handler import AsyncSocketModeHandler
 from slack_bolt.async_app import AsyncApp
 
-from flagtrace_bot.cards import build_approval_blocks, build_outcome_blocks
+from flagtrace_bot.cards import build_approval_blocks, build_outcome_blocks, build_triage_blocks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("flagtrace.bot")
@@ -213,6 +213,44 @@ async def poll_and_notify(
                             headers=_api_headers(),
                             timeout=10.0,
                         )
+                        if isinstance(run.get("triage"), dict) and run.get("incident_id"):
+                            await http.post(
+                                f"{api_url.rstrip('/')}/incidents/{run['incident_id']}/triage/notified",
+                                headers=_api_headers(),
+                                timeout=10.0,
+                            )
+
+                triage_resp = await http.get(
+                    f"{api_url.rstrip('/')}/runs",
+                    params={"state": "awaiting_approval", "limit": 20},
+                    timeout=10.0,
+                )
+                if triage_resp.status_code == 200:
+                    active_runs = triage_resp.json()
+                    if isinstance(active_runs, dict):
+                        active_runs = active_runs.get("items", [])
+                    seen_incidents: set[int] = set()
+                    for run in active_runs:
+                        inc_id = run.get("incident_id")
+                        triage = run.get("triage")
+                        if (
+                            inc_id
+                            and inc_id not in seen_incidents
+                            and isinstance(triage, dict)
+                            and not triage.get("slack_notified", False)
+                        ):
+                            seen_incidents.add(int(inc_id))
+                            t_blocks = build_triage_blocks(int(inc_id), triage, ui_url)
+                            await bolt_app.client.chat_postMessage(
+                                channel=channel,
+                                text=f"FlagTrace AI Triage Brief for Incident #{inc_id}",
+                                blocks=t_blocks,
+                            )
+                            await http.post(
+                                f"{api_url.rstrip('/')}/incidents/{inc_id}/triage/notified",
+                                headers=_api_headers(),
+                                timeout=10.0,
+                            )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("slack poll failed: %s", exc)
             await asyncio.sleep(interval)

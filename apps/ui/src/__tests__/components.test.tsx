@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { RecoveryDiff } from "@/components/RecoveryDiff";
 import { StateBadge } from "@/components/StateBadge";
+import { TriagePanel } from "@/components/TriagePanel";
 import { toMarkdown } from "@/lib/postmortem";
 import type { IncidentDetailOut } from "@/lib/types";
 
@@ -194,5 +195,33 @@ describe("FlagTrace UI Components", () => {
     expect(md).toContain("## Suspects Considered");
     expect(md).toContain("## Missing Information");
     expect(md).toContain("- None");
+  });
+
+  it("renders TriagePanel with read-only badge and triage brief", () => {
+    render(
+      <TriagePanel
+        status="OPEN"
+        triage={{
+          id: 1,
+          incident_id: 42,
+          run_id: 77,
+          model: "gpt-4o-mini",
+          source_mode: "openai+flagsmith-api",
+          code_path: "apps/checkout-service/backend/checkout_backend/main.py:258 (checkout)",
+          fault_mechanism: "v2 guest currency resolution triggers TypeError when currency_info is None",
+          blast_radius: "50% checkout traffic; promo_banner only runs on GET /storefront",
+          conflict_status: "No conflict; COMPLETE snapshot available",
+          recommendation: "Approve revert of new_checkout v2 -> 0%",
+          evidence_refs: ["apps/checkout-service/backend/checkout_backend/main.py:258"],
+          red_herrings: [],
+          slack_notified: false,
+          created_at: "2026-11-28T10:00:00Z",
+          updated_at: "2026-11-28T10:00:00Z",
+        }}
+      />
+    );
+    expect(screen.getByText(/READ-ONLY AGENT · 0 WRITE PERMS/i)).toBeInTheDocument();
+    expect(screen.getByText(/promo_banner only runs on GET \//i)).toBeInTheDocument();
+    expect(screen.getByText(/Approve revert of new_checkout/i)).toBeInTheDocument();
   });
 });

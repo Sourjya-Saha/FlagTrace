@@ -96,6 +96,9 @@ class Incident(Base):
 
     runs: Mapped[list["GuardrailRun"]] = relationship(back_populates="incident")
     suspects: Mapped[list["Suspect"]] = relationship(back_populates="incident", cascade="all, delete-orphan")
+    triage: Mapped["IncidentTriage | None"] = relationship(
+        back_populates="incident", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class GuardrailRun(Base):
@@ -308,3 +311,31 @@ class Quarantine(Base):
     reason: Mapped[str] = mapped_column(String(256))
     raw_headers: Mapped[dict] = mapped_column(JSONVariant, default=dict)
     raw_body: Mapped[str] = mapped_column(Text)
+
+
+class IncidentTriage(Base):
+    """AI-generated read-only incident triage brief (Track 02)."""
+
+    __tablename__ = "incident_triage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    run_id: Mapped[int | None] = mapped_column(
+        ForeignKey("guardrail_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    model: Mapped[str] = mapped_column(String(128), default="gpt-4o-mini")
+    source_mode: Mapped[str] = mapped_column(String(64), default="openai+flagsmith-api")
+    code_path: Mapped[str] = mapped_column(Text)
+    fault_mechanism: Mapped[str] = mapped_column(Text)
+    blast_radius: Mapped[str] = mapped_column(Text)
+    conflict_status: Mapped[str] = mapped_column(Text)
+    recommendation: Mapped[str] = mapped_column(Text)
+    evidence_refs_json: Mapped[list[str]] = mapped_column(JSONVariant, default=list)
+    red_herrings_json: Mapped[list[dict]] = mapped_column(JSONVariant, default=list)
+    slack_notified: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    incident: Mapped[Incident] = relationship(back_populates="triage")

@@ -7,6 +7,6 @@ scrape_configs:
     static_configs:
       - targets: ["flagtrace-api:8080", "host.docker.internal:8080"]
 
-  - job_name: shopkart
+  - job_name: checkout-service
     static_configs:
-      - targets: ["shopkart:8081", "host.docker.internal:8081"]
+      - targets: ["checkout-backend:8081", "host.docker.internal:8081"]

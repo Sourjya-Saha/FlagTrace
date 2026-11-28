@@ -1,1 +1,0 @@
-"""ShopKart demo application."""

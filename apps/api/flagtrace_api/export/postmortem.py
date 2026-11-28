@@ -14,6 +14,7 @@ from flagtrace_api.models import (
     FlagEvent,
     GuardrailRun,
     Incident,
+    IncidentTriage,
     Recovery,
     Snapshot,
     StateTransition,
@@ -200,6 +201,18 @@ def render_incident_postmortem(db: Session, incident: Incident) -> str:
         lines.append("none recorded")
 
     lines.append("")
+    triage = db.execute(
+        select(IncidentTriage).where(IncidentTriage.incident_id == incident.id)
+    ).scalar_one_or_none()
+    if triage is not None:
+        lines.append(f"## AI Triage Brief ({triage.model}, {triage.source_mode}, read-only)")
+        lines.append(f"- Code path: {triage.code_path}")
+        lines.append(f"- Fault mechanism: {triage.fault_mechanism}")
+        lines.append(f"- Blast radius & red herrings: {triage.blast_radius}")
+        lines.append(f"- Conflict & safety: {triage.conflict_status}")
+        lines.append(f"- Recommended human action: {triage.recommendation}")
+        lines.append("")
+
     lines.append("## Missing information")
     if missing:
         lines.extend(f"- {m}" for m in missing)

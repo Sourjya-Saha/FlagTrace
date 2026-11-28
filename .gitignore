@@ -3,10 +3,12 @@
 .env.*
 !.env.example
 temp.env
+nvidea.txt
 
 # Python / uv
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 .pytest_cache/
 .ruff_cache/
@@ -15,7 +17,8 @@ __pycache__/
 node_modules/
 .next/
 
-# Reference clones / OS / Local PDFs
+# Reference clones / OS / Local PDFs / Expansion archive
 .ref/
 .DS_Store
 *.pdf
+expansion/
