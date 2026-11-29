@@ -138,23 +138,6 @@ bash skills/put-out-the-fire/scripts/triage_helper.sh blame new_checkout promo_b
 bash skills/put-out-the-fire/scripts/triage_helper.sh diff 1 | jq '{incident_id, status, has_conflict, before_hash: .before.hash, after_hash: .after.hash}'
 ```
 
-### 5. Run Test Suites
-
-```powershell
-# Backend Core Engine (28 tests)
-cd apps\api
-python -m pytest -q
-
-# Frontend UI (TypeScript + 7 Vitest component tests)
-cd ..\ui
-pnpm typecheck
-pnpm test
-
-# Offline Bayesian Simulator
-cd ..\api
-python -m flagtrace_api.simulator.cli --aa 200 --fault 100
-```
-
 ---
 
 ## Real Incident Case Study: `new_checkout` v2 Regression
