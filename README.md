@@ -101,7 +101,7 @@ flowchart LR
 ### 1. Start the Full Stack
 
 ```powershell
-cd "C:\Users\Sourjya Saha\Desktop\FlagTrace"
+cd "your-disk-location"
 docker compose up -d --build --remove-orphans
 ```
 
@@ -132,7 +132,7 @@ docker compose up -d --build checkout-backend checkout-frontend loadgen ui annot
 ### 4. Run the Track 04 Flagsmith Agent Skill (Git Bash)
 
 ```bash
-cd "/c/Users/Sourjya Saha/Desktop/FlagTrace"
+cd "your-disk-location"
 head -n 30 skills/put-out-the-fire/SKILL.md
 bash skills/put-out-the-fire/scripts/triage_helper.sh blame new_checkout promo_banner
 bash skills/put-out-the-fire/scripts/triage_helper.sh diff 1 | jq '{incident_id, status, has_conflict, before_hash: .before.hash, after_hash: .after.hash}'
@@ -232,30 +232,26 @@ All screenshots and metrics below come from our live end-to-end execution on Nov
 | :---: | :---: |
 | ![Track 04 Skill Execution](docs/Screenshot%202026-11-29%20160235.png) | ![Track 04 jq Diff Output](docs/Screenshot%202026-11-29%20160253.png) |
 
-| Autonomous Sandbox Fix Proposal (Before / After / Diff) | Sandbox Fix Approval & `SANDBOX PYTEST PASSED` |
+| Autonomous Sandbox Fix Proposal & Unified Diff (`APPROVED_APPLIED`) | Sandbox Fix Approval & `SANDBOX PYTEST PASSED` |
 | :---: | :---: |
-| ![Autonomous Sandbox Fix Proposal](docs/Screenshot%202026-11-29%20160344.png) | ![Sandbox Fix Pytest Passed](docs/Screenshot%202026-11-29%20160515.png) |
+| ![Autonomous Sandbox Fix Proposal and Unified Diff](docs/Screenshot%202026-11-29%20161123.png) | ![Sandbox Fix Pytest Passed](docs/Screenshot%202026-11-29%20160515.png) |
 
 | Incident `#1` `RESOLVED` + Clean Approval Gate | Flagsmith State Verified Restored (`100% v1`) |
 | :---: | :---: |
 | ![Incident 1 Resolved](docs/Screenshot%202026-11-29%20160523.png) | ![Flagsmith State Restored](docs/Screenshot%202026-11-29%20161018.png) |
 
-| Exported Postmortem & Timeline Verification | Updated `TriagePanel` Sandbox Unified Diff (`APPROVED_APPLIED`) |
-| :---: | :---: |
-| ![Postmortem and Timeline Verification](docs/Screenshot%202026-11-29%20161059.png) | ![Updated TriagePanel Unified Diff](docs/Screenshot%202026-11-29%20161123.png) |
+| Exported Postmortem & Timeline Verification |
+| :---: |
+| ![Postmortem and Timeline Verification](docs/Screenshot%202026-11-29%20161059.png) |
 
 ---
 
 ## Evaluation and Test Results
 
-Every figure below is explicitly labelled as **Simulation**, **Unit/Component Test**, or **Live Measurement** (see [docs/evaluation.md](docs/evaluation.md)):
+Every figure below is explicitly labelled as **Unit/Component Test** or **Live Measurement**:
 
 | Metric / Suite | Type | Observed Result | Notes |
 | :--- | :--- | :--- | :--- |
-| A/A false-alarm rate (200 trials, 40 rps) | Simulation | `0.00%` (`0 / 200`) | `P(worse) >= 0.99`, 3 consecutive looks |
-| Large fault detection (0.4% -> 6.8%, 100 trials) | Simulation | `100.0%`, median `120 s` | Includes 30 s grace period |
-| Smaller fault detection (0.4% -> 1.2%, 100 trials) | Simulation | `100.0%`, median `120 s` | Worst case `270 s` |
-| Low-traffic safety (3 rps, 50 trials) | Simulation | `0.0%` alarms (`INCONCLUSIVE`) | Never fires below `min_samples = 1000` |
 | Backend Core Engine (`apps/api`) | Unit/Integration Test | `28 / 28` passed | Covers collector, snapshots, Bayesian engine, state machine, conflict, recovery |
 | Frontend UI (`apps/ui`) | Typecheck + Vitest | `tsc` clean, `7 / 7` passed | Covers `StateBadge`, `EvidencePanel`, `RecoveryDiff`, `TriagePanel`, `toMarkdown` |
 | Live `v1` baseline & `promo_banner` (`SUMMER20`) | Live Measurement | `0` incidents, `0.00%` errors | `~4.8 ms` p95, `~125 req/s`, `100.0%` flag attribution coverage; zero false alarms |
