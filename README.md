@@ -149,11 +149,11 @@ All screenshots and metrics below come from our live end-to-end execution on Nov
 3. **Buggy Rollout (`new_checkout` `v2 = 50%`):** Splitting `new_checkout` to `50%` `v2` in Flagsmith introduces a real null-dereference bug on guest checkouts (`HTTP 500 TypeError: 'NoneType' object is not subscriptable` in `apps/checkout-service/backend/checkout_backend/payment_processor.py`, `_resolve_currency_symbol_v2`).
 4. **Isolation & Sequential Bayesian Detection:** Grafana (`http://localhost:3001`) isolates the `~7%` `HTTP 500` spike and `487.5 ms` p95 latency exclusively to `v2` while `v1` stays at `0.00%` errors and `4.8 ms`. After a 30-second grace period and 3 consecutive agreeing looks (`P(v2 worse) = 1.000`, `n = 7,024`), FlagTrace opens Incident `#1` (`AWAITING_OK`), ranks `new_checkout` at the top, and rules out `promo_banner` as a red herring.
 5. **Slack 2 AM Brief, Sandbox Fix Diff, and Human Revert:** Slack `#incidents` receives both the Guardrail Breach card and the read-only NVIDIA Nemotron 2 AM Triage Brief (`READ-ONLY AGENT`). Inside Incident `#1`, the agent clones the backend into `/tmp`, reproduces the `HTTP 500`, generates a null-safe patch, proves `HTTP 200` + `pytest` pass (`SANDBOX PYTEST PASSED`), and awaits `Approve Fix Patch`. Clicking `Approve revert` in Slack restores Flagsmith to `100% v1` in under 2 seconds with SHA-256 snapshot conflict checks, and Atelier Store guest checkouts immediately recover to `HTTP 200 Payment Authorized`.
-6. **Track 04 Agent Skill & Verified `RESOLVED` Postmortem:** During the 90-second post-revert verification window, `skills/put-out-the-fire/scripts/triage_helper.sh` runs `jq`-compacted `blame` and 3-way `diff` checks (`before_hash: 83ea2219bc10`, `after_hash: c261426ed353`). FlagTrace confirms `0.00%` live errors over 90 seconds, marks Incident `#1` `RESOLVED`, and exports the Markdown postmortem including the sandbox patch diff.
+6. **Track 04 Agent Skill & Verified `RESOLVED` Postmortem:** During the 90-second post-revert verification window, `skills/put-out-the-fire/scripts/triage_helper.sh` runs `jq`-compacted `blame` and 3-way `diff` checks (`before_hash: 83ea2219bc10`, `after_hash: c261426ed353`) — totaling **1,490 tokens** (`tiktoken cl100k_base`) across the full 3-command demo run (`34` tokens for the `jq`-compacted `diff 1` output). FlagTrace confirms `0.00%` live errors over 90 seconds, marks Incident `#1` `RESOLVED`, and exports the Markdown postmortem including the sandbox patch diff.
 
 ---
 
-## Complete Live Walkthrough (All 32 Screenshots)
+## Complete Live Walkthrough (All 31 Screenshots)
 
 ### Phase 1: Landing Page, Control Plane, Storefront Baseline, and Grafana
 
@@ -241,6 +241,7 @@ Every figure below is explicitly labelled as **Unit/Component Test** or **Live M
 | Live `new_checkout` `v2 = 50%` regression | Live Measurement | `7.2%` vs `0.0%`, `P(worse) = 1.000` | `HTTP 500 TypeError` on guest checkout; `487.5 ms` vs `4.8 ms` p95 (`n = 7,024`, 3 looks) |
 | Live AI Triage & `/tmp` Sandbox Fix | Live Measurement | `SANDBOX PYTEST PASSED` | Pinpointed `payment_processor.py`, ruled out `promo_banner`, verified null-safe patch (`0.45 s`) |
 | Live Slack Revert & 90 s Verification | Live Measurement | `RESOLVED` (`0.00%` post-revert) | Restored `100% v1` (`83ea2219bc10`), verified config hash + `90 s` health, exported `.md` |
+| Track 04 `put-out-the-fire` Demo Run | Live Measurement | `1,490` tokens (`cl100k_base`) | Full 3-command demo output (`5,522` chars); `jq`-compacted `diff 1` output is `34` tokens |
 
 ---
 
