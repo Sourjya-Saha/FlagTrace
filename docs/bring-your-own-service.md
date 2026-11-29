@@ -1,6 +1,6 @@
 # Bring Your Own Service to FlagTrace
 
-FlagTrace is not tied to ShopKart. Any Python ASGI service (FastAPI / Starlette) using Flagsmith can be onboarded in four steps.
+FlagTrace is not tied to Atelier Store (`checkout-service`). Any Python ASGI service (FastAPI / Starlette) using Flagsmith can be onboarded in four steps — and non-Python services can integrate by emitting the same Prometheus `http_requests_total` labels.
 
 ## 1. Install the FlagTrace Shim
 ```bash
@@ -23,11 +23,11 @@ app.add_middleware(FlagTraceMiddleware, service="my-service")
 ```
 
 ## 3. Point Prometheus at Your `/metrics` Endpoint
-Add a scrape job in `deploy/prometheus/prometheus.yml`:
+Expose `/metrics` (via `prometheus_client.generate_latest()`) and add a scrape job in `deploy/prometheus/prometheus.yml` (use `host.docker.internal:<PORT>` if your app runs on the host outside Docker):
 ```yaml
   - job_name: my-service
     static_configs:
-      - targets: ["my-service:8080"]
+      - targets: ["host.docker.internal:8001"]
 ```
 
 ## 4. Add Ten Lines to `flagtrace.yaml`

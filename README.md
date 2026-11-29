@@ -14,11 +14,12 @@ FlagTrace is an open-source, self-hosted reliability control plane for **Flagsmi
 2. [System Architecture](#system-architecture)
 3. [Toggle Wars Multi-Track Coverage](#toggle-wars-multi-track-coverage)
 4. [Quickstart and Commands](#quickstart-and-commands)
-5. [Real Incident Case Study: `new_checkout` v2 Regression](#real-incident-case-study-new_checkout-v2-regression)
-6. [Complete Live Walkthrough (All 32 Screenshots)](#complete-live-walkthrough-all-32-screenshots)
-7. [Evaluation and Test Results](#evaluation-and-test-results)
-8. [Repository Layout](#repository-layout)
-9. [Limitations and Roadmap](#limitations-and-roadmap)
+5. [Testing on Your Own Application (Bring Your Own Service)](#testing-on-your-own-application-bring-your-own-service)
+6. [Real Incident Case Study: `new_checkout` v2 Regression](#real-incident-case-study-new_checkout-v2-regression)
+7. [Complete Live Walkthrough (All 31 Screenshots)](#complete-live-walkthrough-all-31-screenshots)
+8. [Evaluation and Test Results](#evaluation-and-test-results)
+9. [Repository Layout](#repository-layout)
+10. [Limitations and Roadmap](#limitations-and-roadmap)
 
 ---
 
@@ -139,6 +140,70 @@ head -n 30 skills/put-out-the-fire/SKILL.md
 bash skills/put-out-the-fire/scripts/triage_helper.sh blame new_checkout promo_banner
 bash skills/put-out-the-fire/scripts/triage_helper.sh diff 1 | jq '{incident_id, status, has_conflict, before_hash: .before.hash, after_hash: .after.hash}'
 ```
+
+---
+
+## Testing on Your Own Application (Bring Your Own Service)
+
+FlagTrace is **language-agnostic** and is not tied to Atelier Store (`checkout-service`). Its core guardrail engine (`apps/api`) reads Prometheus metrics, Flagsmith webhooks/API, and Git — so **any** application (Python, Node.js, Go, Java, Rust) can connect to FlagTrace (see [docs/bring-your-own-service.md](docs/bring-your-own-service.md)).
+
+### Option A: Python Applications (FastAPI / Starlette)
+
+1. **Install the FlagTrace Python SDK shim:**
+   ```bash
+   pip install -e sdk/python
+   ```
+2. **Wrap your Flagsmith client and add the ASGI middleware:**
+   ```python
+   from fastapi import FastAPI
+   from flagsmith import Flagsmith
+   from flagtrace import FlagTraceMiddleware, instrument
+
+   fs = instrument(
+       Flagsmith(environment_key=KEY, enable_local_evaluation=True),
+       watch=["my_flag_*"],  # allow-listed to keep Prometheus cardinality bounded
+   )
+
+   app = FastAPI()
+   app.add_middleware(FlagTraceMiddleware, service="my-service")
+   ```
+3. **Expose `/metrics`** (`prometheus_client.generate_latest()`), add your service to `deploy/prometheus/prometheus.yml`, and add a guardrail rule in `flagtrace.yaml` (Steps 1–2 of Option B below).
+
+### Option B: Node.js, Go, Java, or Any Other Application
+
+1. **Emit the FlagTrace Prometheus counter on your `/metrics` endpoint** with labels `service`, `status`, `flag`, and `variant` (zero changes to FlagTrace required). Example in **Node.js (Express + `prom-client`)**:
+   ```js
+   const client = require("prom-client");
+   const httpRequestsTotal = new client.Counter({
+     name: "http_requests_total",
+     help: "Total HTTP requests attributed to Flagsmith flags",
+     labelNames: ["service", "status", "flag", "variant"],
+   });
+
+   app.post("/checkout", async (req, res) => {
+     const flags = await flagsmith.getIdentityFlags(req.userId);
+     const variant = flags.getFeatureValue("new_checkout") || "v1";
+     // ... handle request and set res.statusCode ...
+     httpRequestsTotal.inc({
+       service: "my-node-app",
+       status: String(res.statusCode),
+       flag: "new_checkout",
+       variant,
+     });
+   });
+   ```
+2. **Add a Prometheus scrape target** in `deploy/prometheus/prometheus.yml` (use `host.docker.internal:<PORT>` if your app runs on the host outside Docker):
+   ```yaml
+     - job_name: my-service
+       static_configs:
+         - targets: ["host.docker.internal:8001"]
+   ```
+3. **Add a guardrail rule in `flagtrace.yaml`** with `service="my-service"` and `flags: ["my_flag_*"]`, then restart Prometheus and `flagtrace-api`:
+   ```bash
+   docker compose up -d --build prometheus flagtrace-api
+   ```
+
+Once connected, **Bayesian regression detection, Flagsmith SHA-256 snapshots, Slack `#incidents` and UI human-gated rollbacks, 3-way conflict checks, 90-second health verification, Flagsmith Copilot, AI Triage, and the Track 4 `put-out-the-fire` skill** all work automatically on your application. *(Note: the automated `/tmp` sandbox `pytest` fixer in `sandbox_fixer.py` currently targets Python `pytest` repositories.)*
 
 ---
 
