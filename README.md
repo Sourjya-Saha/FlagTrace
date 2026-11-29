@@ -1,3 +1,5 @@
+![FlagTrace Landing Page](docs/Screenshot%202026-11-29%20153044.png)
+
 # FlagTrace
 
 **Record. Understand. Guard. Recover.**
