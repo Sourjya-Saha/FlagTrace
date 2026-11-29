@@ -6,6 +6,8 @@
 
 FlagTrace is an open-source, self-hosted reliability control plane for **Flagsmith**. Feature flags let engineering teams change production behavior without deploying code; FlagTrace makes every flag change observable, isolates per-variation regressions with sequential Bayesian statistics, blocks unsafe rollbacks via SHA-256 snapshot conflict checks, pairs human-gated recovery with an AI triage and sandbox-fix sidecar, and verifies that live service health actually recovered.
 
+
+Demo Video Link - https://youtu.be/xEHFBTEHsLQ
 ---
 
 ## Table of Contents
